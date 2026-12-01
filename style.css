@@ -312,31 +312,31 @@ body {
    na faixa inferior da tela (área historicamente livre neste layout) */
 .vgv-box-1 {
     bottom: 30px;
-    left: 600px;
+    left: 360px;
     transform: translateX(-50%) scale(0.8);
 }
 
 .vgv-box-2 {
     bottom: 30px;
-    left: 300px;
+    left: 660px;
     transform: translateX(-50%) scale(0.8);
 }
 
 .vgv-box-3 {
     bottom: 30px;
-    left: 1500px;
+    left: 1260px;
     transform: translateX(-50%) scale(0.8);
 }
 
 .vgv-box-4 {
     bottom: 30px;
-    left: 1200px;
+    left: 1560px;
     transform: translateX(-50%) scale(0.8);
 }
 
 .vgv-box-5 {
     bottom: 30px;
-    left: 900px;
+    left: 960px;
     transform: translateX(-50%) scale(0.8);
 }
 
