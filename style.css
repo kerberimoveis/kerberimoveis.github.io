@@ -310,35 +310,23 @@ body {
 
 /* VGV Total por planilha — caixas lado a lado numa fileira,
    na faixa inferior da tela (área historicamente livre neste layout) */
-.vgv-box-1 {
-    bottom: 30px;
-    left: 360px;
-    transform: translateX(-50%) scale(0.8);
-}
-
-.vgv-box-2 {
-    bottom: 30px;
-    left: 660px;
-    transform: translateX(-50%) scale(0.8);
-}
-
-.vgv-box-3 {
-    bottom: 30px;
-    left: 1260px;
-    transform: translateX(-50%) scale(0.8);
-}
-
-.vgv-box-4 {
-    bottom: 30px;
-    left: 1560px;
-    transform: translateX(-50%) scale(0.8);
-}
-
+.vgv-box-1,
+.vgv-box-2,
+.vgv-box-3,
+.vgv-box-4,
 .vgv-box-5 {
     bottom: 30px;
-    left: 960px;
+    width: 420px;
     transform: translateX(-50%) scale(0.8);
 }
+
+/* Caixas com a mesma largura e intervalos visuais iguais.
+   LENDÁRIOS permanece exatamente no centro da tela (1920px). */
+.vgv-box-1 { left: 208px; }
+.vgv-box-2 { left: 584px; }
+.vgv-box-5 { left: 960px; }
+.vgv-box-3 { left: 1336px; }
+.vgv-box-4 { left: 1712px; }
 
 #panel-top3-corretores .documentacao-time-box {
     transform: translateX(-50%) scale(0.8);
