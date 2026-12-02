@@ -97,7 +97,8 @@ export function exibirRanking(agregados, opcoes) {
         itens.forEach((item, indiceItem) => {
             const posicao = indiceColuna * itensPorColuna + indiceItem + 1;
             const itemElemento = document.createElement('div');
-            itemElemento.className = `ranking-item ${posicao <= 3 ? `top-${posicao}` : ''}`;
+            const temVenda = (Number(item[campoOrdenacao]) || 0) > 0;
+            itemElemento.className = `ranking-item ${temVenda && posicao <= 3 ? `top-${posicao}` : 'bronze'}`;
             if ((item[campoOrdenacao] || 0) > 0) {
                 const posicaoElemento = document.createElement('div');
                 posicaoElemento.className = 'ranking-position';
