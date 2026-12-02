@@ -144,7 +144,7 @@ export function csvToDocumentacoes(csvText) {
             quantidade,
             aprovacoesTotal: Number.parseInt(aprovacoesTotalTexto.replace(/[^\d-]/g, ''), 10) || 0,
             aprovacoesComCondicao: Number.parseInt(aprovacoesComCondicaoTexto.replace(/[^\d-]/g, ''), 10) || 0,
-            foto: `${nome}.jpeg`
+            foto: nome
         });
         return itens;
     }, []);
