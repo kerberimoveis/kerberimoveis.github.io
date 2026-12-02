@@ -114,6 +114,37 @@ function exibirFotosRankingVendas(vendas, timestamp) {
     }
 }
 
+function aplicarFotoDocumentacao(elemento, nomeArquivo, timestamp) {
+    if (!elemento) return;
+    const nomeBase = (nomeArquivo || '').trim();
+    if (!nomeBase) {
+        aplicarFallbackImagem(elemento, PLACEHOLDER_PATH, 'background', PLACEHOLDER_PATH, true);
+        return;
+    }
+    const temExtensao = /\.(?:png|jpe?g|webp)$/i.test(nomeBase);
+    const semExtensao = nomeBase.replace(/\.(?:png|jpe?g|webp)$/i, '');
+    const nomes = [...new Set([semExtensao, semExtensao.toUpperCase(), semExtensao.toLocaleLowerCase('pt-BR')])];
+    const extensoes = temExtensao ? ['', '.png', '.jpg', '.jpeg', '.webp'] : ['.png', '.jpg', '.jpeg', '.webp'];
+    const candidatos = [...new Set(nomes.flatMap(nome => extensoes.map(ext => `FOTOS/${encodeURIComponent(nome + ext)}?v=${timestamp}`)))];
+    let indice = 0;
+    const tentarProxima = () => {
+        if (indice >= candidatos.length) {
+            elemento.style.backgroundImage = `url('${PLACEHOLDER_PATH}')`;
+            elemento.classList.add('placeholder-fit');
+            return;
+        }
+        const imagem = new Image();
+        const fonte = candidatos[indice++];
+        imagem.onload = () => {
+            elemento.style.backgroundImage = `url('${fonte}')`;
+            elemento.classList.remove('placeholder-fit');
+        };
+        imagem.onerror = tentarProxima;
+        imagem.src = fonte;
+    };
+    tentarProxima();
+}
+
 function exibirTop3Documentacoes(documentacoes, timestamp) {
     const top3 = documentacoes
         .filter(item => item.quantidade > 0)
@@ -129,8 +160,7 @@ function exibirTop3Documentacoes(documentacoes, timestamp) {
         const nome = $(`documentacao-name-${indice + 1}`);
         const score = $(`documentacao-score-${indice + 1}`);
         if (foto) {
-            const fonte = item?.foto ? `FOTOS/${encodeURIComponent(item.foto)}?v=${timestamp}` : PLACEHOLDER_PATH;
-            aplicarFallbackImagem(foto, fonte, 'background', PLACEHOLDER_PATH, true);
+            aplicarFotoDocumentacao(foto, item?.foto || item?.nome, timestamp);
         }
         if (nome) nome.textContent = item?.nome || '-';
         if (score) score.textContent = item ? `${item.quantidade} ${item.quantidade === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}` : '0';
