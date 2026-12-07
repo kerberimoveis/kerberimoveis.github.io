@@ -208,6 +208,7 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
         formatarExibicao: item => item.quantidade > 0
             ? `${item.quantidade} ${item.quantidade === 1 ? 'Venda' : 'Vendas'}`
             : '',
+        itensPorColuna: 9,
         posicaoEsquerda: 160
     });
     exibirRanking(agregarSomandoValor(dados.corretores), {
