@@ -191,10 +191,10 @@ function salvarCache(cache, chave = CACHE_PLANILHAS_KEY) {
 
 function validarCsvPlanilha(csvText, planilha) {
     const texto = String(csvText || '').replace(/^\uFEFF/, '').trim();
-    if (!texto) throw new Error(`Planilha \${planilha.time} retornou conteúdo vazio.`);
+    if (!texto) throw new Error(`Planilha ${planilha.time} retornou conteúdo vazio.`);
 
     if (/^(?:<!doctype\s+html|<html|<head|<body)/i.test(texto)) {
-        throw new Error(`Planilha \${planilha.time} retornou HTML em vez de CSV.`);
+        throw new Error(`Planilha ${planilha.time} retornou HTML em vez de CSV.`);
     }
 
     const separador = detectCsvSeparator(texto);
@@ -204,10 +204,10 @@ function validarCsvPlanilha(csvText, planilha) {
 
     // Os painéis usam colunas até o índice 9 (décima coluna) dessas planilhas.
     if (cabecalho.length < 10) {
-        throw new Error(`CSV da equipe \${planilha.time} possui menos de 10 colunas.`);
+        throw new Error(`CSV da equipe ${planilha.time} possui menos de 10 colunas.`);
     }
     if (!possuiDados) {
-        throw new Error(`CSV da equipe \${planilha.time} não contém linhas de dados.`);
+        throw new Error(`CSV da equipe ${planilha.time} não contém linhas de dados.`);
     }
 
     return texto;
@@ -249,10 +249,10 @@ export async function carregarPlanilhas() {
             if (textoEmCache) {
                 try {
                     const textoValidado = validarCsvPlanilha(textoEmCache, planilha);
-                    console.warn(`Planilha \${planilha.id} indisponível ou inválida; usando cache local validado.`, error);
+                    console.warn(`Planilha ${planilha.id} indisponível ou inválida; usando cache local validado.`, error);
                     return { ...planilha, texto: textoValidado, origem: 'cache' };
                 } catch (erroCache) {
-                    console.warn(`Cache da planilha \${planilha.id} também está inválido.`, erroCache);
+                    console.warn(`Cache da planilha ${planilha.id} também está inválido.`, erroCache);
                 }
             }
             return { ...planilha, texto: '', origem: 'erro', erro: error };
