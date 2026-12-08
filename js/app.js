@@ -148,10 +148,10 @@ function aplicarFotoDocumentacao(elemento, nomeArquivo, timestamp) {
 function normalizarNomeCorretor(nome) {
     return String(nome || '')
         .normalize('NFD')
-        .replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/[\u0300-\u036f]/g, '')
         .toLocaleUpperCase('pt-BR')
         .replace(/[^A-Z0-9 ]/g, ' ')
-        .replace(/\\s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim();
 }
 
