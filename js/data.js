@@ -106,7 +106,7 @@ export function csvToCorretoresTodos(csvText, time) {
     return itens;
 }
 
-export function csvToSalesRanking(csvText) {
+export function csvToSalesRanking(csvText, time = '') {
     const itens = [];
     const separador = forCsvRows(csvText, columns => {
         const nome = (columns[4] || '').trim();
@@ -273,6 +273,7 @@ export async function carregarDocumentacoes() {
         return {
             documentacoes: snapshot.top3_corretores.map(item => ({
                 nome: item.nome,
+                equipe: item.equipe,
                 quantidade: item.quantidade,
                 aprovacoesTotal: 0,
                 aprovacoesComCondicao: 0,
@@ -295,6 +296,7 @@ export async function carregarDocumentacoes() {
             return {
                 documentacoes: (snapshot.top3_corretores || []).map(item => ({
                     nome: item.nome,
+                    equipe: item.equipe || '',
                     quantidade: Number(item.quantidade) || 0,
                     aprovacoesTotal: 0,
                     aprovacoesComCondicao: 0,
@@ -322,6 +324,6 @@ export function normalizarDados(planilhas) {
     const vgv = textos.map((texto, indice) => extrairValorDaSegundaLinha(texto, resultados[indice].separador, 3));
     const cef = textos.map((texto, indice) => extrairValorDaSegundaLinha(texto, resultados[indice].separador, 6));
     const corretores = planilhas.flatMap(item => csvToCorretoresTodos(item.texto, item.time));
-    const vendas = planilhas.flatMap(item => csvToSalesRanking(item.texto).itens);
+    const vendas = planilhas.flatMap(item => csvToSalesRanking(item.texto, item.time).itens);
     return { vgv, cef, corretores, vendas, planilhas };
 }
