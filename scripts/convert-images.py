@@ -15,7 +15,7 @@ for source in image_files:
     target = source.with_suffix(".webp")
     with Image.open(source) as original:
         has_alpha = original.mode in ("RGBA", "LA") or "transparency" in original.info
-        original.convert("RGBA" if has_alpha else "RGB").save(target, "WEBP", quality=84, method=6)
+        original.convert("RGBA" if has_alpha else "RGB").save(target, "WEBP", quality=85, method=6)
     old_path, new_path = source.relative_to(ROOT).as_posix(), target.relative_to(ROOT).as_posix()
     replacements.extend([
         (old_path, new_path),

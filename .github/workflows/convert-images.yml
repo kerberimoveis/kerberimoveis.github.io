@@ -17,11 +17,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JavaScript modules
+        run: |
+          node --input-type=module --check < js/app.js
+          node --input-type=module --check < js/data.js
+          node --input-type=module --check < js/ranking.js
       - name: Install image converter
         run: python -m pip install Pillow
       - name: Convert repository images
@@ -36,4 +45,5 @@ jobs:
             exit 0
           fi
           git commit -m "Converte imagens do site para WebP"
+          git pull --rebase origin main
           git push
