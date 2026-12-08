@@ -155,39 +155,44 @@ function normalizarNomeCorretor(nome) {
         .trim();
 }
 
-function localizarNomeNaTabelaVGV(nomeCompleto, vendas) {
+function normalizarEquipeDocumentacao(equipe) {
+    const equipeNormalizada = normalizarNomeCorretor(equipe);
+    return equipeNormalizada === 'PERSAS' ? 'PERSA' : equipeNormalizada;
+}
+
+function localizarNomeNaTabelaVGV(nomeCompleto, equipeCVCRM, vendas) {
     const nomeNormalizado = normalizarNomeCorretor(nomeCompleto);
-    if (!nomeNormalizado) return null;
+    const equipeNormalizada = normalizarEquipeDocumentacao(equipeCVCRM);
+    if (!nomeNormalizado || !equipeNormalizada) return null;
 
-    const tokensCompletos = new Set(nomeNormalizado.split(' '));
-    const candidatos = new Map();
+    const tokensCVCRM = new Set(nomeNormalizado.split(' '));
+    const primeiroNomeCVCRM = nomeNormalizado.split(' ')[0];
 
-    (vendas || []).forEach(item => {
-        const nomeVGV = String(item.nome || '').trim();
-        const nomeVGVNormalizado = normalizarNomeCorretor(nomeVGV);
-        if (!nomeVGVNormalizado) return;
+    const candidatos = (vendas || []).filter(item => {
+        if (normalizarEquipeDocumentacao(item.time) !== equipeNormalizada) return false;
 
-        const tokensVGV = nomeVGVNormalizado.split(' ');
-        const corresponde = nomeVGVNormalizado === nomeNormalizado
-            || tokensVGV.every(token => tokensCompletos.has(token));
+        const nomeVGV = normalizarNomeCorretor(item.nome);
+        if (!nomeVGV) return false;
 
-        if (corresponde && !candidatos.has(nomeVGVNormalizado)) {
-            candidatos.set(nomeVGVNormalizado, item);
-        }
+        const tokensVGV = nomeVGV.split(' ');
+        if (tokensVGV[0] !== primeiroNomeCVCRM) return false;
+
+        // Se a planilha diferencia homônimos com sobrenome, confirma também esse sobrenome.
+        return tokensVGV.slice(1).every(token => tokensCVCRM.has(token));
     });
 
-    return candidatos.size === 1 ? [...candidatos.values()][0] : null;
+    return candidatos.length === 1 ? candidatos[0] : null;
 }
 
 function aplicarNomesEVFotosDaTabelaVGV(documentacoes, vendas) {
     return (documentacoes || []).map(item => {
-        const correspondente = localizarNomeNaTabelaVGV(item.nome, vendas);
+        const correspondente = localizarNomeNaTabelaVGV(item.nome, item.equipe, vendas);
         if (!correspondente) return item;
 
         return {
             ...item,
             nome: correspondente.nome,
-            foto: correspondente.foto || item.foto
+            foto: correspondente.foto || ''
         };
     });
 }
