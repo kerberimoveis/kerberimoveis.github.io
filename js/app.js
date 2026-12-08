@@ -169,8 +169,9 @@ function extrairSobrenomeNormalizado(nome) {
 }
 
 function localizarNomeNaTabelaVGV(nomeCompleto, equipeCVCRM, vendas) {
-    // A foto é localizada exclusivamente pelo primeiro nome do CVCRM.
-    const primeiroNomeCVCRM = normalizarNomeCorretor(nomeCompleto).split(' ')[0];
+    const nomeNormalizadoCVCRM = normalizarNomeCorretor(nomeCompleto);
+    const primeiroNomeCVCRM = nomeNormalizadoCVCRM.split(' ')[0];
+    const sobrenomeCVCRM = extrairSobrenomeNormalizado(nomeCompleto);
     const equipeNormalizada = normalizarEquipeDocumentacao(equipeCVCRM);
     if (!primeiroNomeCVCRM || !equipeNormalizada) return null;
 
@@ -179,17 +180,23 @@ function localizarNomeNaTabelaVGV(nomeCompleto, equipeCVCRM, vendas) {
     (vendas || []).forEach(item => {
         if (normalizarEquipeDocumentacao(item.time) !== equipeNormalizada) return;
 
-        const primeiroNomePlanilha = normalizarNomeCorretor(item.nome).split(' ')[0];
+        const nomePlanilha = normalizarNomeCorretor(item.nome);
+        const primeiroNomePlanilha = nomePlanilha.split(' ')[0];
         if (primeiroNomePlanilha !== primeiroNomeCVCRM) return;
 
         // Agrupa linhas repetidas da mesma pessoa na planilha.
-        const chave = normalizarNomeCorretor(item.nome);
-        if (!candidatos.has(chave)) candidatos.set(chave, item);
+        if (!candidatos.has(nomePlanilha)) candidatos.set(nomePlanilha, item);
     });
 
-    // Só associa a foto quando o primeiro nome identifica um único cadastro
-    // dentro da planilha da equipe, evitando atribuir foto de outra pessoa.
-    return candidatos.size === 1 ? [...candidatos.values()][0] : null;
+    if (candidatos.size === 1) return [...candidatos.values()][0];
+    if (!sobrenomeCVCRM) return null;
+
+    // Se houver homônimos, usa o sobrenome para selecionar o cadastro correto.
+    const correspondencias = [...candidatos.entries()].filter(([nomePlanilha]) =>
+        extrairSobrenomeNormalizado(nomePlanilha) === sobrenomeCVCRM
+    );
+
+    return correspondencias.length === 1 ? correspondencias[0][1] : null;
 }
 
 function aplicarFotosDaTabelaVGV(documentacoes, vendas) {
@@ -219,7 +226,7 @@ function exibirTop3Documentacoes(documentacoes, timestamp) {
         const nome = $(`documentacao-name-${indice + 1}`);
         const score = $(`documentacao-score-${indice + 1}`);
         if (foto) {
-            aplicarFotoDocumentacao(foto, item?.foto || item?.nome, timestamp);
+            aplicarFotoDocumentacao(foto, item?.foto || '', timestamp);
         }
         if (nome) {
             const nomeCVCRM = String(item?.nome || '-').toLocaleUpperCase('pt-BR');
