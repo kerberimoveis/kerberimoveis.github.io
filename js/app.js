@@ -182,12 +182,14 @@ function localizarNomeNaTabelaVGV(nomeCompleto, vendas) {
 function aplicarNomesEVFotosDaTabelaVGV(documentacoes, vendas) {
     return (documentacoes || []).map(item => {
         const correspondente = localizarNomeNaTabelaVGV(item.nome, vendas);
-        if (!correspondente) return item;
+        if (!correspondente) {
+            return { ...item, foto: '' };
+        }
 
         return {
             ...item,
             nome: correspondente.nome,
-            foto: correspondente.foto || item.foto
+            foto: correspondente.foto || correspondente.nome
         };
     });
 }
@@ -207,7 +209,7 @@ function exibirTop3Documentacoes(documentacoes, timestamp) {
         const nome = $(`documentacao-name-${indice + 1}`);
         const score = $(`documentacao-score-${indice + 1}`);
         if (foto) {
-            aplicarFotoDocumentacao(foto, item?.foto || item?.nome, timestamp);
+            aplicarFotoDocumentacao(foto, item?.foto, timestamp);
         }
         if (nome) nome.textContent = item?.nome || '-';
         if (score) score.textContent = item ? `${item.quantidade} ${item.quantidade === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}` : '0';
