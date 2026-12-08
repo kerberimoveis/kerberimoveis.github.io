@@ -169,40 +169,27 @@ function extrairSobrenomeNormalizado(nome) {
 }
 
 function localizarNomeNaTabelaVGV(nomeCompleto, equipeCVCRM, vendas) {
-    const nomeNormalizado = normalizarNomeCorretor(nomeCompleto);
+    // A foto é localizada exclusivamente pelo primeiro nome do CVCRM.
+    const primeiroNomeCVCRM = normalizarNomeCorretor(nomeCompleto).split(' ')[0];
     const equipeNormalizada = normalizarEquipeDocumentacao(equipeCVCRM);
-    if (!nomeNormalizado || !equipeNormalizada) return null;
+    if (!primeiroNomeCVCRM || !equipeNormalizada) return null;
 
-    const primeiroNomeCVCRM = nomeNormalizado.split(' ')[0];
-    const candidatosPorPrimeiroNome = new Map();
+    const candidatos = new Map();
 
     (vendas || []).forEach(item => {
         if (normalizarEquipeDocumentacao(item.time) !== equipeNormalizada) return;
 
-        const nomeVGVNormalizado = normalizarNomeCorretor(item.nome);
-        if (!nomeVGVNormalizado) return;
+        const primeiroNomePlanilha = normalizarNomeCorretor(item.nome).split(' ')[0];
+        if (primeiroNomePlanilha !== primeiroNomeCVCRM) return;
 
-        const primeiroNomeVGV = nomeVGVNormalizado.split(' ')[0];
-        if (primeiroNomeVGV !== primeiroNomeCVCRM) return;
-
-        // Uma mesma pessoa pode aparecer em mais de uma linha da planilha.
-        if (!candidatosPorPrimeiroNome.has(nomeVGVNormalizado)) {
-            candidatosPorPrimeiroNome.set(nomeVGVNormalizado, item);
-        }
+        // Agrupa linhas repetidas da mesma pessoa na planilha.
+        const chave = normalizarNomeCorretor(item.nome);
+        if (!candidatos.has(chave)) candidatos.set(chave, item);
     });
 
-    const candidatos = [...candidatosPorPrimeiroNome.values()];
-    if (candidatos.length === 1) return candidatos[0];
-    if (candidatos.length < 2) return null;
-
-    const sobrenomeCVCRM = extrairSobrenomeNormalizado(nomeCompleto);
-    if (!sobrenomeCVCRM) return null;
-
-    const candidatosPorSobrenome = candidatos.filter(item =>
-        extrairSobrenomeNormalizado(item.nome) === sobrenomeCVCRM
-    );
-
-    return candidatosPorSobrenome.length === 1 ? candidatosPorSobrenome[0] : null;
+    // Só associa a foto quando o primeiro nome identifica um único cadastro
+    // dentro da planilha da equipe, evitando atribuir foto de outra pessoa.
+    return candidatos.size === 1 ? [...candidatos.values()][0] : null;
 }
 
 function aplicarFotosDaTabelaVGV(documentacoes, vendas) {
