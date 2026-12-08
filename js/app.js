@@ -309,11 +309,11 @@ function criarAssinatura(valor) {
         hash ^= texto.charCodeAt(indice);
         hash = Math.imul(hash, 16777619);
     }
-    return \`\${texto.length}-\${(hash >>> 0).toString(16)}\`;
+    return `${texto.length}-${(hash >>> 0).toString(16)}`;
 }
 
 function obterDadosNormalizados(planilhas) {
-    const assinatura = criarAssinatura(planilhas.map(item => \`\${item.id}:\${item.texto || ''}\`).join('|'));
+    const assinatura = criarAssinatura(planilhas.map(item => `${item.id}:${item.texto || ''}`).join('|'));
     if (assinatura !== assinaturaPlanilhasProcessadas) {
         dadosNormalizadosEmCache = normalizarDados(planilhas);
         assinaturaPlanilhasProcessadas = assinatura;
@@ -326,8 +326,8 @@ function atualizarStatusPlanilhas(planilhas) {
     const planilhasEmCache = planilhas.filter(item => item.origem === 'cache');
     if (planilhasComErro.length) {
         const equipesIndisponiveis = planilhasComErro.map(item => item.time).join(', ');
-        const avisoCache = planilhasEmCache.length ? \` \${planilhasEmCache.length} equipe(s) exibida(s) com dados salvos.\` : '';
-        setText('data-status', \`Dados incompletos: \${equipesIndisponiveis} sem dados disponíveis.\${avisoCache}\`);
+        const avisoCache = planilhasEmCache.length ? ` ${planilhasEmCache.length} equipe(s) exibida(s) com dados salvos.` : '';
+        setText('data-status', `Dados incompletos: ${equipesIndisponiveis} sem dados disponíveis.${avisoCache}`);
     } else if (planilhasEmCache.length) {
         setText('data-status', 'Exibindo dados salvos; tentando reconectar');
     } else {
