@@ -1,7 +1,7 @@
 import {
     CACHE_PLANILHAS_KEY,
     CACHE_DOCUMENTACOES_KEY,
-    DOCUMENTACOES_PLANILHA_URL,
+    RANKING_PUBLICO_URL,
     PLANILHAS,
     TENTATIVAS_FETCH,
     TIME_LOGOS,
@@ -237,27 +237,82 @@ export async function carregarPlanilhas() {
 }
 
 export async function carregarDocumentacoes() {
-    if (!DOCUMENTACOES_PLANILHA_URL.trim()) return { documentacoes: [], vendasPorTime: {} };
     const cache = lerCache(CACHE_DOCUMENTACOES_KEY);
+
     try {
-        const texto = await fetchComRetry(DOCUMENTACOES_PLANILHA_URL);
-        cache.documentacoes = texto;
-        salvarCache(cache, CACHE_DOCUMENTACOES_KEY);
+        const texto = await fetchComRetry(RANKING_PUBLICO_URL);
+        const dados = JSON.parse(texto);
+
+        if (
+            dados?.sucesso !== true ||
+            typeof dados?.mes_referencia !== 'string' ||
+            !dados?.total_por_equipe ||
+            !Array.isArray(dados?.top3_corretores)
+        ) {
+            throw new Error('O endpoint retornou dados de documentações em formato inválido.');
+        }
+
+        const snapshot = {
+            mes_referencia: dados.mes_referencia,
+            total_documentacoes_validas: Number(dados.total_documentacoes_validas) || 0,
+            total_por_equipe: {
+                ESPARTA: Number(dados.total_por_equipe.ESPARTA) || 0,
+                CELTA: Number(dados.total_por_equipe.CELTA) || 0,
+                ULTRAS: Number(dados.total_por_equipe.ULTRAS) || 0,
+                PERSAS: Number(dados.total_por_equipe.PERSAS) || 0
+            },
+            top3_corretores: dados.top3_corretores.slice(0, 3).map(item => ({
+                nome: String(item.nome || ''),
+                quantidade: Number(item.quantidade) || 0,
+                equipe: item.equipe || ''
+            }))
+        };
+
+        salvarCache({ snapshot }, CACHE_DOCUMENTACOES_KEY);
+
         return {
-            documentacoes: csvToDocumentacoes(texto),
-            vendasPorTime: csvToVendasPorTime(texto)
+            documentacoes: snapshot.top3_corretores.map(item => ({
+                nome: item.nome,
+                quantidade: item.quantidade,
+                aprovacoesTotal: 0,
+                aprovacoesComCondicao: 0,
+                foto: item.nome
+            })),
+            vendasPorTime: {
+                ESPARTA: snapshot.total_por_equipe.ESPARTA,
+                PERSA: snapshot.total_por_equipe.PERSAS,
+                CELTA: snapshot.total_por_equipe.CELTA,
+                ULTRAS: snapshot.total_por_equipe.ULTRAS
+            },
+            mesReferencia: snapshot.mes_referencia,
+            totalDocumentacoesValidas: snapshot.total_documentacoes_validas
         };
     } catch (error) {
-        const texto = cache.documentacoes || '';
-        if (texto) {
-            console.warn('Planilha de documentações indisponível; usando cache local.', error);
+        const snapshot = cache.snapshot;
+
+        if (snapshot) {
+            console.warn('Endpoint de documentações indisponível; usando último resultado salvo.', error);
             return {
-                documentacoes: csvToDocumentacoes(texto),
-                vendasPorTime: csvToVendasPorTime(texto)
+                documentacoes: (snapshot.top3_corretores || []).map(item => ({
+                    nome: item.nome,
+                    quantidade: Number(item.quantidade) || 0,
+                    aprovacoesTotal: 0,
+                    aprovacoesComCondicao: 0,
+                    foto: item.nome
+                })),
+                vendasPorTime: {
+                    ESPARTA: Number(snapshot.total_por_equipe?.ESPARTA) || 0,
+                    PERSA: Number(snapshot.total_por_equipe?.PERSAS) || 0,
+                    CELTA: Number(snapshot.total_por_equipe?.CELTA) || 0,
+                    ULTRAS: Number(snapshot.total_por_equipe?.ULTRAS) || 0
+                },
+                mesReferencia: snapshot.mes_referencia || '',
+                totalDocumentacoesValidas: Number(snapshot.total_documentacoes_validas) || 0
             };
         }
-        console.warn('Não foi possível carregar a planilha de documentações. Verifique a conexão.', error);
-        return { documentacoes: [], vendasPorTime: {} };
+
+        console.warn('Não foi possível carregar o ranking de documentações pelo Supabase.', error);
+        return { documentacoes: [], vendasPorTime: {}, mesReferencia: '', totalDocumentacoesValidas: 0 };
     }
 }
 
