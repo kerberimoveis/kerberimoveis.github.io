@@ -1,8 +1,6 @@
 import {
     INTERVALO_ATUALIZACAO_MS,
-    INTERVALO_TROCA_PAINEL_MS,
-    STORAGE_KEY,
-    SUPABASE_CONFIG
+    INTERVALO_TROCA_PAINEL_MS,    SUPABASE_CONFIG
 } from './config.js';
 import { carregarDocumentacoes, carregarPlanilhas, normalizarDados } from './data.js';
 import { agregarSomandoQuantidade, agregarSomandoValor, exibirRanking, formatarMoedaBRL } from './ranking.js';
@@ -272,7 +270,7 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
     setText('sales-total-value', `${totalVendas} ${totalVendas === 1 ? 'Venda' : 'Vendas'}`);
 
     exibirFotosRankingVendas(dados.vendas, timestamp);
-    exibirTop3Documentacoes(aplicarFotosDaTabelaVGV(documentacoes, dados.vendas), timestamp);
+    exibirTop3Documentacoes(aplicarFotosDaTabelaVGV(documentacoes, dados.corretores), timestamp);
     setText('documentacao-time-total-1', `${vendasPorTime.ESPARTA || 0} ${vendasPorTime.ESPARTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-2', `${vendasPorTime.PERSA || 0} ${vendasPorTime.PERSA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-3', `${vendasPorTime.CELTA || 0} ${vendasPorTime.CELTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
@@ -308,7 +306,15 @@ async function carregarTop3() {
         hide('loading');
         hide('error');
         mostrarPainel(painelAtual);
-        if (planilhas.some(item => item.origem === 'cache')) {
+        const planilhasComErro = planilhas.filter(item => item.origem === 'erro');
+        const planilhasEmCache = planilhas.filter(item => item.origem === 'cache');
+        if (planilhasComErro.length) {
+            const equipesIndisponiveis = planilhasComErro.map(item => item.time).join(', ');
+            const avisoCache = planilhasEmCache.length
+                ? ` \${planilhasEmCache.length} equipe(s) exibida(s) com dados salvos.`
+                : '';
+            setText('data-status', `Dados incompletos: \${equipesIndisponiveis} sem dados disponíveis.\${avisoCache}`);
+        } else if (planilhasEmCache.length) {
             setText('data-status', 'Exibindo dados salvos; tentando reconectar');
         } else {
             setText('data-status', '');
@@ -321,9 +327,6 @@ async function carregarTop3() {
     }
 }
 
-function salvarEstadoCongelamento() {
-    try { localStorage.setItem(STORAGE_KEY, String(paginaCongelada)); } catch (error) { console.warn(error); }
-}
 function atualizarIndicadorCongelamento() {
     const indicador = $('freeze-indicator');
     if (!indicador) return;
@@ -334,7 +337,6 @@ function alternarCongelamento(local) {
     paginaCongelada = !paginaCongelada;
     comandoLocal = local;
     textoIndicadorCongelamento = 'Congelado';
-    salvarEstadoCongelamento();
     atualizarIndicadorCongelamento();
     if (paginaCongelada) {
         clearInterval(intervaloAtualizacao);
@@ -405,8 +407,8 @@ window.addEventListener('keydown', async event => {
     }
 }, true);
 
-const estadoSalvo = (() => { try { return localStorage.getItem(STORAGE_KEY) === 'true'; } catch { return false; } })();
-paginaCongelada = estadoSalvo;
+// O congelamento é temporário e não persiste após recarregar a página.
+paginaCongelada = false;
 ajustarEscala();
 iniciarRadio();
 mostrarPainel(painelAtual);
