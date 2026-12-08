@@ -27,7 +27,7 @@ export const PLANILHAS = [
 ]; 
 
 // Cole aqui o link CSV publicado da planilha de documentações.
-export const DOCUMENTACOES_PLANILHA_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTdt7dsGH6naKqjpiRYGqTYt6x9qCXm_afqCPJ-T8_ouMEIc443N-icyE5J2FxJECAsYgWgQIIDuQCC/pub?gid=1522343431&single=true&output=csv';
+export const RANKING_PUBLICO_URL = 'https://qpvwrheqwzzqynfyqgoq.supabase.co/functions/v1/ranking-publico-documentacoes';
 
 export const TIME_LOGOS = {
     ESPARTA: 'LOGO SPARTA.png',
