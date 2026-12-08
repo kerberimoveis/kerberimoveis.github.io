@@ -30,14 +30,14 @@ export const PLANILHAS = [
 export const RANKING_PUBLICO_URL = 'https://qpvwrheqwzzqynfyqgoq.supabase.co/functions/v1/ranking-publico-documentacoes';
 
 export const TIME_LOGOS = {
-    ESPARTA: 'LOGO SPARTA.png',
-    PERSA: 'LOGO PERSA.png',
-    CELTA: 'LOGO CELTA.png',
-    ULTRAS: 'LOGO ULTRAS.png',
-    LENDÁRIOS: 'LOGO LENDÁRIOS.png'
+    ESPARTA: 'LOGO SPARTA.webp',
+    PERSA: 'LOGO PERSA.webp',
+    CELTA: 'LOGO CELTA.webp',
+    ULTRAS: 'LOGO ULTRAS.webp',
+    LENDÁRIOS: 'LOGO LENDÁRIOS.webp'
 };
 
-export const PLACEHOLDER_LOGO = 'PLACEHOLDER LOGO.jpeg';
+export const PLACEHOLDER_LOGO = 'PLACEHOLDER LOGO.webp';
 
 export const SUPABASE_CONFIG = {
     url: 'https://qpvwrheqwzzqynfyqgoq.supabase.co',

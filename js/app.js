@@ -12,7 +12,7 @@ const setText = (id, text) => { const elemento = $(id); if (elemento && elemento
 const hide = id => { const elemento = $(id); if (elemento) { elemento.hidden = true; elemento.style.display = 'none'; } };
 const show = id => { const elemento = $(id); if (elemento) { elemento.hidden = false; elemento.style.display = 'block'; } };
 
-const PLACEHOLDER_PATH = 'LOGOS/PLACEHOLDER%20LOGO.jpeg';
+const PLACEHOLDER_PATH = 'LOGOS/PLACEHOLDER%20LOGO.webp';
 
 function aplicarFallbackImagem(elemento, src, tipo = 'img', fallback = PLACEHOLDER_PATH, ajustarPlaceholder = false) {
     if (!elemento) return;

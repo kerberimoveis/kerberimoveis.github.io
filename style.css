@@ -83,19 +83,19 @@ body {
 }
 
 #panel-construtoras {
-    background-image: url('BACKGROUND%20RANKING.png');
+    background-image: url('BACKGROUND%20RANKING.webp');
 }
 
 #panel-horarios {
-    background-image: url('BACKGROUND%20HORARIOS.png');
+    background-image: url('BACKGROUND%20HORARIOS.webp');
 }
 
 #panel-ranking-corretores {
-    background-image: url('BACKGROUND%20RANKING%20VGV.png');
+    background-image: url('BACKGROUND%20RANKING%20VGV.webp');
 }
 
 #panel-top3-corretores {
-    background-image: url('BACKGROUND%20TOP%203%20CORRETORES.png');
+    background-image: url('BACKGROUND%20TOP%203%20CORRETORES.webp');
 }
 
 #documentacao-photo-1 {
@@ -784,7 +784,7 @@ body {
     left: 0;
     width: 1920px;
     height: 1080px;
-    background-image: url('BACKGROUND%20TOP%203%20CORRETORES.png');
+    background-image: url('BACKGROUND%20TOP%203%20CORRETORES.webp');
     background-size: 100% 100%;
     background-position: center center;
     background-repeat: no-repeat;
