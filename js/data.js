@@ -245,7 +245,7 @@ export function carregarPlanilhasCache() {
         try {
             return { ...planilha, texto: validarCsvPlanilha(texto, planilha), origem: 'cache' };
         } catch (error) {
-            console.warn(\`Cache inválido para \${planilha.time}; será atualizado pela internet.\`, error);
+            console.warn(`Cache inválido para ${planilha.time}; será atualizado pela internet.`, error);
             return { ...planilha, texto: '', origem: 'erro' };
         }
     });
@@ -267,9 +267,9 @@ export function carregarPlanilhas(onAtualizacao = null) {
                 if (textoEmCache) {
                     try {
                         resultado = { ...planilha, texto: validarCsvPlanilha(textoEmCache, planilha), origem: 'cache' };
-                        console.warn(\`Planilha \${planilha.id} indisponível; mantendo cache local validado.\`, error);
+                        console.warn(`Planilha ${planilha.id} indisponível; mantendo cache local validado.`, error);
                     } catch (erroCache) {
-                        console.warn(\`Cache da planilha \${planilha.id} também está inválido.\`, erroCache);
+                        console.warn(`Cache da planilha ${planilha.id} também está inválido.`, erroCache);
                     }
                 }
                 if (!resultado) resultado = { ...planilha, texto: '', origem: 'erro', erro: error };
