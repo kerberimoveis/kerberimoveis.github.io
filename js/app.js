@@ -1,6 +1,7 @@
 import {
     INTERVALO_ATUALIZACAO_MS,
-    INTERVALO_TROCA_PAINEL_MS,    SUPABASE_CONFIG
+    INTERVALO_TROCA_PAINEL_MS,
+    SUPABASE_CONFIG
 } from './config.js';
 import { carregarDocumentacoes, carregarPlanilhas, normalizarDados } from './data.js';
 import { agregarSomandoQuantidade, agregarSomandoValor, exibirRanking, formatarMoedaBRL } from './ranking.js';
@@ -311,9 +312,9 @@ async function carregarTop3() {
         if (planilhasComErro.length) {
             const equipesIndisponiveis = planilhasComErro.map(item => item.time).join(', ');
             const avisoCache = planilhasEmCache.length
-                ? ` \${planilhasEmCache.length} equipe(s) exibida(s) com dados salvos.`
+                ? ` ${planilhasEmCache.length} equipe(s) exibida(s) com dados salvos.`
                 : '';
-            setText('data-status', `Dados incompletos: \${equipesIndisponiveis} sem dados disponíveis.\${avisoCache}`);
+            setText('data-status', `Dados incompletos: ${equipesIndisponiveis} sem dados disponíveis.${avisoCache}`);
         } else if (planilhasEmCache.length) {
             setText('data-status', 'Exibindo dados salvos; tentando reconectar');
         } else {
