@@ -278,7 +278,7 @@ export async function carregarDocumentacoes() {
                 quantidade: item.quantidade,
                 aprovacoesTotal: 0,
                 aprovacoesComCondicao: 0,
-                foto: item.nome
+                foto: ''
             })),
             vendasPorTime: {
                 ESPARTA: snapshot.total_por_equipe.ESPARTA,
@@ -301,7 +301,7 @@ export async function carregarDocumentacoes() {
                     quantidade: Number(item.quantidade) || 0,
                     aprovacoesTotal: 0,
                     aprovacoesComCondicao: 0,
-                    foto: item.nome
+                    foto: ''
                 })),
                 vendasPorTime: {
                     ESPARTA: Number(snapshot.total_por_equipe?.ESPARTA) || 0,
