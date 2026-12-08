@@ -245,7 +245,6 @@ function exibirTop3Documentacoes(documentacoes) {
 }
 
 function renderizarDados(dados, documentacoes, vendasPorTime) {
-    const timestamp = Date.now();
     const corretores = agregarSomandoValor(dados.corretores)
         .filter(item => item.valor > 0)
         .sort((a, b) => b.valor - a.valor);
@@ -271,8 +270,8 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
     const totalVendas = vendasPorPlanilha.reduce((total, valor) => total + valor, 0);
     setText('sales-total-value', `${totalVendas} ${totalVendas === 1 ? 'Venda' : 'Vendas'}`);
 
-    exibirFotosRankingVendas(dados.vendas, timestamp);
-    exibirTop3Documentacoes(aplicarFotosDaTabelaVGV(documentacoes, dados.corretores), timestamp);
+    exibirFotosRankingVendas(dados.vendas);
+    exibirTop3Documentacoes(aplicarFotosDaTabelaVGV(documentacoes, dados.corretores));
     setText('documentacao-time-total-1', `${vendasPorTime.ESPARTA || 0} ${vendasPorTime.ESPARTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-2', `${vendasPorTime.PERSA || 0} ${vendasPorTime.PERSA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-3', `${vendasPorTime.CELTA || 0} ${vendasPorTime.CELTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
