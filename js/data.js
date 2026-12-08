@@ -113,6 +113,7 @@ export function csvToSalesRanking(csvText, time = '') {
         if (!nome) return;
         itens.push({
             nome,
+            time,
             quantidade: Number.parseInt(columns[5], 10) || 0,
             foto: (columns[8] || '').trim(),
             vgv: limparValorMonetario(columns[9])
