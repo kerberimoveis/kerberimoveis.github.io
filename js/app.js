@@ -160,28 +160,49 @@ function normalizarEquipeDocumentacao(equipe) {
     return equipeNormalizada === 'PERSAS' ? 'PERSA' : equipeNormalizada;
 }
 
+function extrairSobrenomeNormalizado(nome) {
+    const particulas = new Set(['DA', 'DAS', 'DE', 'DO', 'DOS', 'E']);
+    const sobrenomes = normalizarNomeCorretor(nome)
+        .split(' ')
+        .filter(token => token && !particulas.has(token));
+    return sobrenomes.length > 1 ? sobrenomes[sobrenomes.length - 1] : '';
+}
+
 function localizarNomeNaTabelaVGV(nomeCompleto, equipeCVCRM, vendas) {
     const nomeNormalizado = normalizarNomeCorretor(nomeCompleto);
     const equipeNormalizada = normalizarEquipeDocumentacao(equipeCVCRM);
     if (!nomeNormalizado || !equipeNormalizada) return null;
 
-    const tokensCVCRM = new Set(nomeNormalizado.split(' '));
     const primeiroNomeCVCRM = nomeNormalizado.split(' ')[0];
+    const candidatosPorPrimeiroNome = new Map();
 
-    const candidatos = (vendas || []).filter(item => {
-        if (normalizarEquipeDocumentacao(item.time) !== equipeNormalizada) return false;
+    (vendas || []).forEach(item => {
+        if (normalizarEquipeDocumentacao(item.time) !== equipeNormalizada) return;
 
-        const nomeVGV = normalizarNomeCorretor(item.nome);
-        if (!nomeVGV) return false;
+        const nomeVGVNormalizado = normalizarNomeCorretor(item.nome);
+        if (!nomeVGVNormalizado) return;
 
-        const tokensVGV = nomeVGV.split(' ');
-        if (tokensVGV[0] !== primeiroNomeCVCRM) return false;
+        const primeiroNomeVGV = nomeVGVNormalizado.split(' ')[0];
+        if (primeiroNomeVGV !== primeiroNomeCVCRM) return;
 
-        // Se a planilha diferencia homônimos com sobrenome, confirma também esse sobrenome.
-        return tokensVGV.slice(1).every(token => tokensCVCRM.has(token));
+        // Uma mesma pessoa pode aparecer em mais de uma linha da planilha.
+        if (!candidatosPorPrimeiroNome.has(nomeVGVNormalizado)) {
+            candidatosPorPrimeiroNome.set(nomeVGVNormalizado, item);
+        }
     });
 
-    return candidatos.length === 1 ? candidatos[0] : null;
+    const candidatos = [...candidatosPorPrimeiroNome.values()];
+    if (candidatos.length === 1) return candidatos[0];
+    if (candidatos.length < 2) return null;
+
+    const sobrenomeCVCRM = extrairSobrenomeNormalizado(nomeCompleto);
+    if (!sobrenomeCVCRM) return null;
+
+    const candidatosPorSobrenome = candidatos.filter(item =>
+        extrairSobrenomeNormalizado(item.nome) === sobrenomeCVCRM
+    );
+
+    return candidatosPorSobrenome.length === 1 ? candidatosPorSobrenome[0] : null;
 }
 
 function aplicarNomesEVFotosDaTabelaVGV(documentacoes, vendas) {
