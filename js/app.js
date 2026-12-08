@@ -205,15 +205,14 @@ function localizarNomeNaTabelaVGV(nomeCompleto, equipeCVCRM, vendas) {
     return candidatosPorSobrenome.length === 1 ? candidatosPorSobrenome[0] : null;
 }
 
-function aplicarNomesEVFotosDaTabelaVGV(documentacoes, vendas) {
+function aplicarFotosDaTabelaVGV(documentacoes, vendas) {
     return (documentacoes || []).map(item => {
         const correspondente = localizarNomeNaTabelaVGV(item.nome, item.equipe, vendas);
-        if (!correspondente) return item;
-
         return {
             ...item,
-            nome: correspondente.nome,
-            foto: correspondente.foto || ''
+            // O nome oficial exibido permanece sendo o recebido do CVCRM.
+            // A planilha da equipe é consultada somente para localizar a foto.
+            foto: correspondente?.foto || ''
         };
     });
 }
@@ -235,7 +234,17 @@ function exibirTop3Documentacoes(documentacoes, timestamp) {
         if (foto) {
             aplicarFotoDocumentacao(foto, item?.foto || item?.nome, timestamp);
         }
-        if (nome) nome.textContent = item?.nome || '-';
+        if (nome) {
+            const nomeCVCRM = String(item?.nome || '-').toLocaleUpperCase('pt-BR');
+            nome.textContent = nomeCVCRM;
+            nome.style.fontSize = '';
+            // Reduz somente a fonte deste nome até caber na largura disponível.
+            let tamanhoFonte = Number.parseFloat(getComputedStyle(nome).fontSize) || 24;
+            while (nome.scrollWidth > nome.clientWidth && tamanhoFonte > 14) {
+                tamanhoFonte -= 1;
+                nome.style.fontSize = `${tamanhoFonte}px`;
+            }
+        }
         if (score) score.textContent = item ? `${item.quantidade} ${item.quantidade === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}` : '0';
     }
 }
@@ -269,7 +278,7 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
     setText('sales-total-value', `${totalVendas} ${totalVendas === 1 ? 'Venda' : 'Vendas'}`);
 
     exibirFotosRankingVendas(dados.vendas, timestamp);
-    exibirTop3Documentacoes(aplicarNomesEVFotosDaTabelaVGV(documentacoes, dados.vendas), timestamp);
+    exibirTop3Documentacoes(aplicarFotosDaTabelaVGV(documentacoes, dados.vendas), timestamp);
     setText('documentacao-time-total-1', `${vendasPorTime.ESPARTA || 0} ${vendasPorTime.ESPARTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-2', `${vendasPorTime.PERSA || 0} ${vendasPorTime.PERSA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-3', `${vendasPorTime.CELTA || 0} ${vendasPorTime.CELTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
