@@ -145,6 +145,53 @@ function aplicarFotoDocumentacao(elemento, nomeArquivo, timestamp) {
     tentarProxima();
 }
 
+function normalizarNomeCorretor(nome) {
+    return String(nome || '')
+        .normalize('NFD')
+        .replace(/[\\u0300-\\u036f]/g, '')
+        .toLocaleUpperCase('pt-BR')
+        .replace(/[^A-Z0-9 ]/g, ' ')
+        .replace(/\\s+/g, ' ')
+        .trim();
+}
+
+function localizarNomeNaTabelaVGV(nomeCompleto, vendas) {
+    const nomeNormalizado = normalizarNomeCorretor(nomeCompleto);
+    if (!nomeNormalizado) return null;
+
+    const tokensCompletos = new Set(nomeNormalizado.split(' '));
+    const candidatos = new Map();
+
+    (vendas || []).forEach(item => {
+        const nomeVGV = String(item.nome || '').trim();
+        const nomeVGVNormalizado = normalizarNomeCorretor(nomeVGV);
+        if (!nomeVGVNormalizado) return;
+
+        const tokensVGV = nomeVGVNormalizado.split(' ');
+        const corresponde = nomeVGVNormalizado === nomeNormalizado
+            || tokensVGV.every(token => tokensCompletos.has(token));
+
+        if (corresponde && !candidatos.has(nomeVGVNormalizado)) {
+            candidatos.set(nomeVGVNormalizado, item);
+        }
+    });
+
+    return candidatos.size === 1 ? [...candidatos.values()][0] : null;
+}
+
+function aplicarNomesEVFotosDaTabelaVGV(documentacoes, vendas) {
+    return (documentacoes || []).map(item => {
+        const correspondente = localizarNomeNaTabelaVGV(item.nome, vendas);
+        if (!correspondente) return item;
+
+        return {
+            ...item,
+            nome: correspondente.nome,
+            foto: correspondente.foto || item.foto
+        };
+    });
+}
+
 function exibirTop3Documentacoes(documentacoes, timestamp) {
     const top3 = documentacoes
         .filter(item => item.quantidade > 0)
@@ -196,7 +243,7 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
     setText('sales-total-value', `${totalVendas} ${totalVendas === 1 ? 'Venda' : 'Vendas'}`);
 
     exibirFotosRankingVendas(dados.vendas, timestamp);
-    exibirTop3Documentacoes(documentacoes, timestamp);
+    exibirTop3Documentacoes(aplicarNomesEVFotosDaTabelaVGV(documentacoes, dados.vendas), timestamp);
     setText('documentacao-time-total-1', `${vendasPorTime.ESPARTA || 0} ${vendasPorTime.ESPARTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-2', `${vendasPorTime.PERSA || 0} ${vendasPorTime.PERSA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
     setText('documentacao-time-total-3', `${vendasPorTime.CELTA || 0} ${vendasPorTime.CELTA === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}`);
