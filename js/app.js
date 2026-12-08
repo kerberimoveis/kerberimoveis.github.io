@@ -212,6 +212,34 @@ function aplicarFotosDaTabelaVGV(documentacoes, vendas) {
     });
 }
 
+function ajustarTamanhoNomeDocumentacao(nome) {
+    if (!nome || !nome.isConnected || nome.clientWidth <= 0) return;
+    nome.style.fontSize = '';
+    let tamanhoFonte = Number.parseFloat(getComputedStyle(nome).fontSize) || 24;
+    while (nome.scrollWidth > nome.clientWidth && tamanhoFonte > 10) {
+        tamanhoFonte -= 1;
+        nome.style.fontSize = `${tamanhoFonte}px`;
+    }
+}
+
+function ajustarNomesTop3Documentacoes() {
+    const executarAjuste = () => {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                for (let indice = 1; indice <= 3; indice += 1) {
+                    ajustarTamanhoNomeDocumentacao($(`documentacao-name-${indice}`));
+                }
+            });
+        });
+    };
+
+    if (document.fonts?.ready) {
+        document.fonts.ready.then(executarAjuste);
+    } else {
+        executarAjuste();
+    }
+}
+
 function exibirTop3Documentacoes(documentacoes) {
     const top3 = documentacoes
         .filter(item => item.quantidade > 0)
@@ -230,18 +258,14 @@ function exibirTop3Documentacoes(documentacoes) {
             aplicarFotoDocumentacao(foto, item?.foto || '');
         }
         if (nome) {
-            const nomeCVCRM = String(item?.nome || '-').toLocaleUpperCase('pt-BR');
-            nome.textContent = nomeCVCRM;
+            nome.textContent = String(item?.nome || '-').toLocaleUpperCase('pt-BR');
             nome.style.fontSize = '';
-            // Reduz somente a fonte deste nome até caber na largura disponível.
-            let tamanhoFonte = Number.parseFloat(getComputedStyle(nome).fontSize) || 24;
-            while (nome.scrollWidth > nome.clientWidth && tamanhoFonte > 14) {
-                tamanhoFonte -= 1;
-                nome.style.fontSize = `${tamanhoFonte}px`;
-            }
         }
         if (score) score.textContent = item ? `${item.quantidade} ${item.quantidade === 1 ? 'DOCUMENTAÇÃO' : 'DOCUMENTAÇÕES'}` : '0';
     }
+
+    // Se o painel estiver oculto, o ajuste será repetido quando ele for exibido.
+    ajustarNomesTop3Documentacoes();
 }
 
 function renderizarDados(dados, documentacoes, vendasPorTime) {
@@ -348,7 +372,7 @@ function exibirResultado(planilhas, documentacoes) {
     dadosJaExibidos = true;
     hide('loading');
     hide('error');
-    mostrarPainel(painelAtual);
+    mostrarPainelAtual();
     atualizarStatusPlanilhas(planilhas);
 }
 
@@ -419,9 +443,14 @@ function alternarCongelamento(local) {
         iniciarTrocaAutomaticaPainel();
     }
 }
+function mostrarPainelAtual() {
+    mostrarPainel(painelAtual);
+    if (painelAtual === 'top3Corretores') ajustarNomesTop3Documentacoes();
+}
+
 function alternarPainel() {
     painelAtual = proximoPainel(painelAtual);
-    mostrarPainel(painelAtual);
+    mostrarPainelAtual();
 }
 function iniciarAtualizacaoAutomatica() {
     clearInterval(intervaloAtualizacao);
@@ -484,7 +513,7 @@ window.addEventListener('keydown', async event => {
 paginaCongelada = false;
 ajustarEscala();
 iniciarRadio();
-mostrarPainel(painelAtual);
+mostrarPainelAtual();
 configurarRealtime();
 if (!paginaCongelada) {
     iniciarAtualizacaoAutomatica();
