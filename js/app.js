@@ -208,11 +208,12 @@ function localizarNomeNaTabelaVGV(nomeCompleto, equipeCVCRM, vendas) {
 function aplicarNomesEVFotosDaTabelaVGV(documentacoes, vendas) {
     return (documentacoes || []).map(item => {
         const correspondente = localizarNomeNaTabelaVGV(item.nome, item.equipe, vendas);
+        if (!correspondente) return item;
 
         return {
             ...item,
-            nome: correspondente?.nome || 'Não localizado na planilha',
-            foto: correspondente?.foto || ''
+            nome: correspondente.nome,
+            foto: correspondente.foto || ''
         };
     });
 }
