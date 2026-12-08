@@ -219,10 +219,9 @@ async function fetchComRetry(url) {
         const controlador = new AbortController();
         const timeout = setTimeout(() => controlador.abort(), TIMEOUT_FETCH_MS);
         try {
-            const separadorUrl = url.includes('?') ? '&' : '?';
-            const resposta = await fetch(`${url}${separadorUrl}cache=${Date.now()}`, {
+            const resposta = await fetch(url, {
                 signal: controlador.signal,
-                cache: 'no-store'
+                cache: 'default'
             });
             if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
             return await resposta.text();
@@ -238,115 +237,114 @@ async function fetchComRetry(url) {
     throw ultimoErro || new Error('Falha ao buscar planilha.');
 }
 
-export async function carregarPlanilhas() {
+export function carregarPlanilhasCache() {
     const cache = lerCache();
-    const resultados = await Promise.all(PLANILHAS.map(async planilha => {
+    return PLANILHAS.map(planilha => {
+        const texto = cache[planilha.id];
+        if (!texto) return { ...planilha, texto: '', origem: 'erro' };
         try {
-            const texto = validarCsvPlanilha(await fetchComRetry(planilha.url), planilha);
-            return { ...planilha, texto, origem: 'online' };
+            return { ...planilha, texto: validarCsvPlanilha(texto, planilha), origem: 'cache' };
         } catch (error) {
-            const textoEmCache = cache[planilha.id];
-            if (textoEmCache) {
-                try {
-                    const textoValidado = validarCsvPlanilha(textoEmCache, planilha);
-                    console.warn(`Planilha ${planilha.id} indisponível ou inválida; usando cache local validado.`, error);
-                    return { ...planilha, texto: textoValidado, origem: 'cache' };
-                } catch (erroCache) {
-                    console.warn(`Cache da planilha ${planilha.id} também está inválido.`, erroCache);
-                }
-            }
-            return { ...planilha, texto: '', origem: 'erro', erro: error };
+            console.warn(\`Cache inválido para \${planilha.time}; será atualizado pela internet.\`, error);
+            return { ...planilha, texto: '', origem: 'erro' };
         }
-    }));
-
-    const validas = resultados.filter(item => item.texto && item.origem === 'online');
-    if (!resultados.some(item => item.texto)) throw new Error('Nenhuma planilha disponível.');
-    // Só substitui o cache com respostas online que passaram pela validação.
-    validas.forEach(item => { cache[item.id] = item.texto; });
-    salvarCache(cache);
-    return resultados;
+    });
 }
 
-export async function carregarDocumentacoes() {
-    const cache = lerCache(CACHE_DOCUMENTACOES_KEY);
+let atualizacaoPlanilhasEmAndamento = null;
 
-    try {
-        const texto = await fetchComRetry(RANKING_PUBLICO_URL);
-        const dados = JSON.parse(texto);
+export function carregarPlanilhas(onAtualizacao = null) {
+    if (atualizacaoPlanilhasEmAndamento) return atualizacaoPlanilhasEmAndamento;
+    atualizacaoPlanilhasEmAndamento = (async () => {
+        const cache = lerCache();
+        const resultados = await Promise.all(PLANILHAS.map(async planilha => {
+            let resultado;
+            try {
+                const texto = validarCsvPlanilha(await fetchComRetry(planilha.url), planilha);
+                resultado = { ...planilha, texto, origem: 'online' };
+            } catch (error) {
+                const textoEmCache = cache[planilha.id];
+                if (textoEmCache) {
+                    try {
+                        resultado = { ...planilha, texto: validarCsvPlanilha(textoEmCache, planilha), origem: 'cache' };
+                        console.warn(\`Planilha \${planilha.id} indisponível; mantendo cache local validado.\`, error);
+                    } catch (erroCache) {
+                        console.warn(\`Cache da planilha \${planilha.id} também está inválido.\`, erroCache);
+                    }
+                }
+                if (!resultado) resultado = { ...planilha, texto: '', origem: 'erro', erro: error };
+            }
+            if (resultado.texto && resultado.origem === 'online') cache[planilha.id] = resultado.texto;
+            try { onAtualizacao?.(resultado); }
+            catch (error) { console.warn('Falha ao aplicar atualização parcial da planilha.', error); }
+            return resultado;
+        }));
+        salvarCache(cache);
+        if (!resultados.some(item => item.texto)) throw new Error('Nenhuma planilha disponível.');
+        return resultados;
+    })().finally(() => { atualizacaoPlanilhasEmAndamento = null; });
+    return atualizacaoPlanilhasEmAndamento;
+}
 
-        if (
-            dados?.sucesso !== true ||
-            typeof dados?.mes_referencia !== 'string' ||
-            !dados?.total_por_equipe ||
-            !Array.isArray(dados?.top3_corretores)
-        ) {
-            throw new Error('O endpoint retornou dados de documentações em formato inválido.');
-        }
+function converterSnapshotDocumentacoes(snapshot) {
+    return {
+        documentacoes: (snapshot.top3_corretores || []).map(item => ({
+            nome: item.nome, equipe: item.equipe || '', quantidade: Number(item.quantidade) || 0,
+            aprovacoesTotal: 0, aprovacoesComCondicao: 0, foto: ''
+        })),
+        vendasPorTime: {
+            ESPARTA: Number(snapshot.total_por_equipe?.ESPARTA) || 0,
+            PERSA: Number(snapshot.total_por_equipe?.PERSAS) || 0,
+            CELTA: Number(snapshot.total_por_equipe?.CELTA) || 0,
+            ULTRAS: Number(snapshot.total_por_equipe?.ULTRAS) || 0
+        },
+        mesReferencia: snapshot.mes_referencia || '',
+        totalDocumentacoesValidas: Number(snapshot.total_documentacoes_validas) || 0
+    };
+}
 
-        const snapshot = {
-            mes_referencia: dados.mes_referencia,
-            total_documentacoes_validas: Number(dados.total_documentacoes_validas) || 0,
-            total_por_equipe: {
-                ESPARTA: Number(dados.total_por_equipe.ESPARTA) || 0,
-                CELTA: Number(dados.total_por_equipe.CELTA) || 0,
-                ULTRAS: Number(dados.total_por_equipe.ULTRAS) || 0,
-                PERSAS: Number(dados.total_por_equipe.PERSAS) || 0
-            },
-            top3_corretores: dados.top3_corretores.slice(0, 3).map(item => ({
-                nome: String(item.nome || ''),
-                quantidade: Number(item.quantidade) || 0,
-                equipe: item.equipe || ''
-            }))
-        };
+export function carregarDocumentacoesCache() {
+    const snapshot = lerCache(CACHE_DOCUMENTACOES_KEY).snapshot;
+    return snapshot ? converterSnapshotDocumentacoes(snapshot) : null;
+}
 
-        salvarCache({ snapshot }, CACHE_DOCUMENTACOES_KEY);
+let atualizacaoDocumentacoesEmAndamento = null;
 
-        return {
-            documentacoes: snapshot.top3_corretores.map(item => ({
-                nome: item.nome,
-                equipe: item.equipe,
-                quantidade: item.quantidade,
-                aprovacoesTotal: 0,
-                aprovacoesComCondicao: 0,
-                foto: ''
-            })),
-            vendasPorTime: {
-                ESPARTA: snapshot.total_por_equipe.ESPARTA,
-                PERSA: snapshot.total_por_equipe.PERSAS,
-                CELTA: snapshot.total_por_equipe.CELTA,
-                ULTRAS: snapshot.total_por_equipe.ULTRAS
-            },
-            mesReferencia: snapshot.mes_referencia,
-            totalDocumentacoesValidas: snapshot.total_documentacoes_validas
-        };
-    } catch (error) {
-        const snapshot = cache.snapshot;
-
-        if (snapshot) {
-            console.warn('Endpoint de documentações indisponível; usando último resultado salvo.', error);
-            return {
-                documentacoes: (snapshot.top3_corretores || []).map(item => ({
-                    nome: item.nome,
-                    equipe: item.equipe || '',
-                    quantidade: Number(item.quantidade) || 0,
-                    aprovacoesTotal: 0,
-                    aprovacoesComCondicao: 0,
-                    foto: ''
-                })),
-                vendasPorTime: {
-                    ESPARTA: Number(snapshot.total_por_equipe?.ESPARTA) || 0,
-                    PERSA: Number(snapshot.total_por_equipe?.PERSAS) || 0,
-                    CELTA: Number(snapshot.total_por_equipe?.CELTA) || 0,
-                    ULTRAS: Number(snapshot.total_por_equipe?.ULTRAS) || 0
+export function carregarDocumentacoes() {
+    if (atualizacaoDocumentacoesEmAndamento) return atualizacaoDocumentacoesEmAndamento;
+    atualizacaoDocumentacoesEmAndamento = (async () => {
+        const cache = lerCache(CACHE_DOCUMENTACOES_KEY);
+        try {
+            const dados = JSON.parse(await fetchComRetry(RANKING_PUBLICO_URL));
+            if (dados?.sucesso !== true || typeof dados?.mes_referencia !== 'string' ||
+                !dados?.total_por_equipe || !Array.isArray(dados?.top3_corretores)) {
+                throw new Error('O endpoint retornou dados de documentações em formato inválido.');
+            }
+            const snapshot = {
+                mes_referencia: dados.mes_referencia,
+                total_documentacoes_validas: Number(dados.total_documentacoes_validas) || 0,
+                total_por_equipe: {
+                    ESPARTA: Number(dados.total_por_equipe.ESPARTA) || 0,
+                    CELTA: Number(dados.total_por_equipe.CELTA) || 0,
+                    ULTRAS: Number(dados.total_por_equipe.ULTRAS) || 0,
+                    PERSAS: Number(dados.total_por_equipe.PERSAS) || 0
                 },
-                mesReferencia: snapshot.mes_referencia || '',
-                totalDocumentacoesValidas: Number(snapshot.total_documentacoes_validas) || 0
+                top3_corretores: dados.top3_corretores.slice(0, 3).map(item => ({
+                    nome: String(item.nome || ''), quantidade: Number(item.quantidade) || 0, equipe: item.equipe || ''
+                }))
             };
+            salvarCache({ snapshot }, CACHE_DOCUMENTACOES_KEY);
+            return converterSnapshotDocumentacoes(snapshot);
+        } catch (error) {
+            if (cache.snapshot) {
+                console.warn('Endpoint de documentações indisponível; mantendo último resultado salvo.', error);
+                return converterSnapshotDocumentacoes(cache.snapshot);
+            }
+            console.warn('Não foi possível carregar o ranking de documentações pelo Supabase.', error);
+            return { documentacoes: [], vendasPorTime: {}, mesReferencia: '', totalDocumentacoesValidas: 0 };
         }
-
-        console.warn('Não foi possível carregar o ranking de documentações pelo Supabase.', error);
-        return { documentacoes: [], vendasPorTime: {}, mesReferencia: '', totalDocumentacoesValidas: 0 };
-    }
+    })().finally(() => { atualizacaoDocumentacoesEmAndamento = null; });
+    return atualizacaoDocumentacoesEmAndamento;
 }
 
 export function normalizarDados(planilhas) {

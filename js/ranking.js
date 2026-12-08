@@ -56,6 +56,8 @@ function aplicarFallbackLogo(elemento, logo) {
     const fallback = `LOGOS/${PLACEHOLDER_LOGO}`;
     const src = logo ? `LOGOS/${logo}` : fallback;
 
+    if (elemento.dataset.logoAtual === src) return;
+    elemento.dataset.logoAtual = src;
     elemento.src = src;
     elemento.onerror = () => {
         elemento.onerror = null;
@@ -81,6 +83,9 @@ export function exibirRanking(agregados, opcoes) {
         const diferenca = (b[campoOrdenacao] || 0) - (a[campoOrdenacao] || 0);
         return diferenca || (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' });
     });
+    const assinatura = JSON.stringify({ ordenados, campoOrdenacao, itensPorColuna, larguraColuna, posicaoEsquerda, formato: ordenados.map(formatarExibicao) });
+    if (lista.dataset.assinaturaRanking === assinatura) return;
+    lista.dataset.assinaturaRanking = assinatura;
     const numeroColunas = Math.max(1, Math.ceil(ordenados.length / itensPorColuna));
     const larguraTotal = numeroColunas * larguraColuna + (numeroColunas - 1) * 10;
     container.style.display = ordenados.length ? 'block' : 'none';

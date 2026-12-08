@@ -3,12 +3,12 @@ import {
     INTERVALO_TROCA_PAINEL_MS,
     SUPABASE_CONFIG
 } from './config.js';
-import { carregarDocumentacoes, carregarPlanilhas, normalizarDados } from './data.js';
+import { carregarDocumentacoes, carregarDocumentacoesCache, carregarPlanilhas, carregarPlanilhasCache, normalizarDados } from './data.js';
 import { agregarSomandoQuantidade, agregarSomandoValor, exibirRanking, formatarMoedaBRL } from './ranking.js';
 import { mostrarPainel, proximoPainel } from './panels.js';
 
 const $ = id => document.getElementById(id);
-const setText = (id, text) => { const elemento = $(id); if (elemento) elemento.textContent = text; };
+const setText = (id, text) => { const elemento = $(id); if (elemento && elemento.textContent !== String(text)) elemento.textContent = text; };
 const hide = id => { const elemento = $(id); if (elemento) { elemento.hidden = true; elemento.style.display = 'none'; } };
 const show = id => { const elemento = $(id); if (elemento) { elemento.hidden = false; elemento.style.display = 'block'; } };
 
@@ -67,19 +67,19 @@ function ajustarEscala() {
     container.style.transform = `scale(${escalaX}, ${escalaY})`;
 }
 
-function renderizarTop3Item(posicao, item, timestamp) {
+function renderizarTop3Item(posicao, item) {
     const foto = $(`photo-${posicao}`);
     const nome = $(`name-${posicao}`);
     const valor = $(`score-${posicao}`);
     if (nome) nome.textContent = item?.nome || 'N/A';
     if (valor) valor.textContent = item?.valorTexto || '-';
     if (foto) {
-        const fonte = item?.foto?.trim() ? `FOTOS/${encodeURIComponent(item.foto.trim())}?v=${timestamp}` : PLACEHOLDER_PATH;
+        const fonte = item?.foto?.trim() ? `FOTOS/${encodeURIComponent(item.foto.trim()).replace(/\.(?:png|jpe?g)$/i, '.webp')}` : PLACEHOLDER_PATH;
         aplicarFallbackImagem(foto, fonte, 'background', PLACEHOLDER_PATH, true);
     }
 }
 
-function exibirFotosRankingVendas(vendas, timestamp) {
+function exibirFotosRankingVendas(vendas) {
     const top3 = agregarSomandoQuantidade(vendas)
         .filter(item => item.vgv > 0)
         .sort((a, b) => b.vgv - a.vgv || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -89,7 +89,7 @@ function exibirFotosRankingVendas(vendas, timestamp) {
         const nome = $(`sales-name-${indice + 1}`);
         const score = $(`sales-score-${indice + 1}`);
         if (foto) {
-            const fonte = item?.foto ? `LOGOS/${encodeURIComponent(item.foto)}?v=${timestamp}` : PLACEHOLDER_PATH;
+            const fonte = item?.foto ? `LOGOS/${encodeURIComponent(item.foto).replace(/\.(?:png|jpe?g)$/i, '.webp')}` : PLACEHOLDER_PATH;
             aplicarFallbackImagem(foto, fonte, 'background', PLACEHOLDER_PATH, true);
         }
         if (nome) nome.textContent = item?.nome || 'N/A';
@@ -113,9 +113,11 @@ function exibirFotosRankingVendas(vendas, timestamp) {
     }
 }
 
-function aplicarFotoDocumentacao(elemento, nomeArquivo, timestamp) {
+function aplicarFotoDocumentacao(elemento, nomeArquivo) {
     if (!elemento) return;
     const nomeBase = (nomeArquivo || '').trim();
+    if (elemento.dataset.fotoDocumentacao === nomeBase) return;
+    elemento.dataset.fotoDocumentacao = nomeBase;
     if (!nomeBase) {
         aplicarFallbackImagem(elemento, PLACEHOLDER_PATH, 'background', PLACEHOLDER_PATH, true);
         return;
@@ -123,8 +125,8 @@ function aplicarFotoDocumentacao(elemento, nomeArquivo, timestamp) {
     const temExtensao = /\.(?:png|jpe?g|webp)$/i.test(nomeBase);
     const semExtensao = nomeBase.replace(/\.(?:png|jpe?g|webp)$/i, '');
     const nomes = [...new Set([semExtensao, semExtensao.toUpperCase(), semExtensao.toLocaleLowerCase('pt-BR')])];
-    const extensoes = temExtensao ? ['', '.png', '.jpg', '.jpeg', '.webp'] : ['.png', '.jpg', '.jpeg', '.webp'];
-    const candidatos = [...new Set(nomes.flatMap(nome => extensoes.map(ext => `FOTOS/${encodeURIComponent(nome + ext)}?v=${timestamp}`)))];
+    const extensoes = temExtensao ? ['.webp', '', '.png', '.jpg', '.jpeg'] : ['.webp', '.png', '.jpg', '.jpeg'];
+    const candidatos = [...new Set(nomes.flatMap(nome => extensoes.map(ext => `FOTOS/${encodeURIComponent(nome + ext)}`)))];
     let indice = 0;
     const tentarProxima = () => {
         if (indice >= candidatos.length) {
@@ -210,7 +212,7 @@ function aplicarFotosDaTabelaVGV(documentacoes, vendas) {
     });
 }
 
-function exibirTop3Documentacoes(documentacoes, timestamp) {
+function exibirTop3Documentacoes(documentacoes) {
     const top3 = documentacoes
         .filter(item => item.quantidade > 0)
         .sort((a, b) => b.quantidade - a.quantidade
@@ -225,7 +227,7 @@ function exibirTop3Documentacoes(documentacoes, timestamp) {
         const nome = $(`documentacao-name-${indice + 1}`);
         const score = $(`documentacao-score-${indice + 1}`);
         if (foto) {
-            aplicarFotoDocumentacao(foto, item?.foto || '', timestamp);
+            aplicarFotoDocumentacao(foto, item?.foto || '');
         }
         if (nome) {
             const nomeCVCRM = String(item?.nome || '-').toLocaleUpperCase('pt-BR');
@@ -253,17 +255,16 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
             nome: item.nome,
             valorTexto: formatarMoedaBRL(item.valor),
             foto: item.foto
-        }, timestamp);
+        });
     }
 
     dados.vgv.forEach((valor, indice) => setText(`vgv-total-${indice + 1}`, formatarMoedaBRL(valor)));
     const cefTotal = dados.cef.reduce((total, valor) => total + valor, 0);
     setText('cef-total', formatarMoedaBRL(cefTotal));
 
-    const vendasPorPlanilha = dados.planilhas.map(planilha => {
-        const vendas = planilha.texto ? normalizarDados([planilha]).vendas : [];
-        return vendas.reduce((total, item) => total + item.quantidade, 0);
-    });
+    const totaisPorEquipe = new Map();
+    dados.vendas.forEach(item => totaisPorEquipe.set(item.time, (totaisPorEquipe.get(item.time) || 0) + (Number(item.quantidade) || 0)));
+    const vendasPorPlanilha = dados.planilhas.map(planilha => totaisPorEquipe.get(planilha.time) || 0);
     vendasPorPlanilha.forEach((total, indice) => {
         setText(`sales-qty-total-${indice + 1}`, `${total} ${total === 1 ? 'Venda' : 'Vendas'}`);
     });
@@ -295,37 +296,109 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
     });
 }
 
+let atualizacaoEmAndamento = null;
+let dadosJaExibidos = false;
+let assinaturaPlanilhasProcessadas = '';
+let dadosNormalizadosEmCache = null;
+let assinaturaRenderizada = '';
+
+function criarAssinatura(valor) {
+    const texto = typeof valor === 'string' ? valor : JSON.stringify(valor);
+    let hash = 2166136261;
+    for (let indice = 0; indice < texto.length; indice += 1) {
+        hash ^= texto.charCodeAt(indice);
+        hash = Math.imul(hash, 16777619);
+    }
+    return \`\${texto.length}-\${(hash >>> 0).toString(16)}\`;
+}
+
+function obterDadosNormalizados(planilhas) {
+    const assinatura = criarAssinatura(planilhas.map(item => \`\${item.id}:\${item.texto || ''}\`).join('|'));
+    if (assinatura !== assinaturaPlanilhasProcessadas) {
+        dadosNormalizadosEmCache = normalizarDados(planilhas);
+        assinaturaPlanilhasProcessadas = assinatura;
+    }
+    return dadosNormalizadosEmCache;
+}
+
+function atualizarStatusPlanilhas(planilhas) {
+    const planilhasComErro = planilhas.filter(item => item.origem === 'erro');
+    const planilhasEmCache = planilhas.filter(item => item.origem === 'cache');
+    if (planilhasComErro.length) {
+        const equipesIndisponiveis = planilhasComErro.map(item => item.time).join(', ');
+        const avisoCache = planilhasEmCache.length ? \` \${planilhasEmCache.length} equipe(s) exibida(s) com dados salvos.\` : '';
+        setText('data-status', \`Dados incompletos: \${equipesIndisponiveis} sem dados disponíveis.\${avisoCache}\`);
+    } else if (planilhasEmCache.length) {
+        setText('data-status', 'Exibindo dados salvos; tentando reconectar');
+    } else {
+        setText('data-status', '');
+    }
+}
+
+function exibirResultado(planilhas, documentacoes) {
+    const dados = obterDadosNormalizados(planilhas);
+    const assinatura = criarAssinatura(JSON.stringify({
+        planilhas: planilhas.map(item => [item.id, item.texto || '']),
+        documentacoes: documentacoes.documentacoes,
+        vendasPorTime: documentacoes.vendasPorTime
+    }));
+    if (assinatura !== assinaturaRenderizada) {
+        renderizarDados(dados, documentacoes.documentacoes, documentacoes.vendasPorTime);
+        assinaturaRenderizada = assinatura;
+    }
+    dadosJaExibidos = true;
+    hide('loading');
+    hide('error');
+    mostrarPainel(painelAtual);
+    atualizarStatusPlanilhas(planilhas);
+}
+
 async function carregarTop3() {
     if (paginaCongelada) return;
-    try {
-        const [planilhas, documentacoes] = await Promise.all([
-            carregarPlanilhas(),
-            carregarDocumentacoes()
-        ]);
-        const dados = normalizarDados(planilhas);
-        renderizarDados(dados, documentacoes.documentacoes, documentacoes.vendasPorTime);
-        hide('loading');
-        hide('error');
-        mostrarPainel(painelAtual);
-        const planilhasComErro = planilhas.filter(item => item.origem === 'erro');
-        const planilhasEmCache = planilhas.filter(item => item.origem === 'cache');
-        if (planilhasComErro.length) {
-            const equipesIndisponiveis = planilhasComErro.map(item => item.time).join(', ');
-            const avisoCache = planilhasEmCache.length
-                ? ` ${planilhasEmCache.length} equipe(s) exibida(s) com dados salvos.`
-                : '';
-            setText('data-status', `Dados incompletos: ${equipesIndisponiveis} sem dados disponíveis.${avisoCache}`);
-        } else if (planilhasEmCache.length) {
-            setText('data-status', 'Exibindo dados salvos; tentando reconectar');
-        } else {
-            setText('data-status', '');
+    if (atualizacaoEmAndamento) return atualizacaoEmAndamento;
+
+    atualizacaoEmAndamento = (async () => {
+        let planilhasAtuais = carregarPlanilhasCache();
+        let documentacoesAtuais = carregarDocumentacoesCache() || {
+            documentacoes: [], vendasPorTime: {}, mesReferencia: '', totalDocumentacoesValidas: 0
+        };
+
+        if (!dadosJaExibidos && planilhasAtuais.some(item => item.texto)) {
+            exibirResultado(planilhasAtuais, documentacoesAtuais);
         }
-    } catch (error) {
-        console.error('Falha ao atualizar os dados.', error);
-        hide('loading');
-        setText('error', 'Não foi possível atualizar os dados. Tentando novamente...');
-        show('error');
-    }
+
+        // Cada equipe atualiza a tela assim que sua planilha responde; o Supabase segue em paralelo.
+        const tarefaPlanilhas = carregarPlanilhas(itemAtualizado => {
+            planilhasAtuais = planilhasAtuais.map(item => item.id === itemAtualizado.id ? itemAtualizado : item);
+            if (planilhasAtuais.some(item => item.texto)) exibirResultado(planilhasAtuais, documentacoesAtuais);
+        });
+
+        const tarefaDocumentacoes = carregarDocumentacoes().then(resultado => {
+            documentacoesAtuais = resultado;
+            if (planilhasAtuais.some(item => item.texto)) exibirResultado(planilhasAtuais, documentacoesAtuais);
+            return resultado;
+        });
+
+        const resultados = await Promise.allSettled([tarefaPlanilhas, tarefaDocumentacoes]);
+        if (resultados[0].status === 'rejected') {
+            if (!dadosJaExibidos) {
+                hide('loading');
+                setText('error', 'Não foi possível carregar os dados. Tentando novamente...');
+                show('error');
+            } else {
+                setText('data-status', 'Não foi possível atualizar; exibindo os últimos dados válidos.');
+            }
+        }
+    })().catch(error => {
+        console.error('Falha ao atualizar os dados; mantendo o último resultado válido.', error);
+        if (!dadosJaExibidos) {
+            hide('loading');
+            setText('error', 'Não foi possível carregar os dados. Tentando novamente...');
+            show('error');
+        }
+    }).finally(() => { atualizacaoEmAndamento = null; });
+
+    return atualizacaoEmAndamento;
 }
 
 function atualizarIndicadorCongelamento() {
