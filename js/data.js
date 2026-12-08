@@ -189,6 +189,30 @@ function salvarCache(cache, chave = CACHE_PLANILHAS_KEY) {
     }
 }
 
+function validarCsvPlanilha(csvText, planilha) {
+    const texto = String(csvText || '').replace(/^\uFEFF/, '').trim();
+    if (!texto) throw new Error(\`Planilha \${planilha.time} retornou conteúdo vazio.\`);
+
+    if (/^(?:<!doctype\s+html|<html|<head|<body)/i.test(texto)) {
+        throw new Error(\`Planilha \${planilha.time} retornou HTML em vez de CSV.\`);
+    }
+
+    const separador = detectCsvSeparator(texto);
+    const linhas = parseCSVCompleto(texto, separador);
+    const cabecalho = linhas[0] || [];
+    const possuiDados = linhas.slice(1).some(linha => linha.some(valor => String(valor || '').trim()));
+
+    // Os painéis usam colunas até o índice 9 (décima coluna) dessas planilhas.
+    if (cabecalho.length < 10) {
+        throw new Error(\`CSV da equipe \${planilha.time} possui menos de 10 colunas.\`);
+    }
+    if (!possuiDados) {
+        throw new Error(\`CSV da equipe \${planilha.time} não contém linhas de dados.\`);
+    }
+
+    return texto;
+}
+
 async function fetchComRetry(url) {
     let ultimoErro;
     for (let tentativa = 1; tentativa <= TENTATIVAS_FETCH; tentativa += 1) {
@@ -218,20 +242,26 @@ export async function carregarPlanilhas() {
     const cache = lerCache();
     const resultados = await Promise.all(PLANILHAS.map(async planilha => {
         try {
-            const texto = await fetchComRetry(planilha.url);
+            const texto = validarCsvPlanilha(await fetchComRetry(planilha.url), planilha);
             return { ...planilha, texto, origem: 'online' };
         } catch (error) {
-            const texto = cache[planilha.id];
-            if (texto) {
-                console.warn(`Planilha ${planilha.id} indisponível; usando cache local.`, error);
-                return { ...planilha, texto, origem: 'cache' };
+            const textoEmCache = cache[planilha.id];
+            if (textoEmCache) {
+                try {
+                    const textoValidado = validarCsvPlanilha(textoEmCache, planilha);
+                    console.warn(\`Planilha \${planilha.id} indisponível ou inválida; usando cache local validado.\`, error);
+                    return { ...planilha, texto: textoValidado, origem: 'cache' };
+                } catch (erroCache) {
+                    console.warn(\`Cache da planilha \${planilha.id} também está inválido.\`, erroCache);
+                }
             }
             return { ...planilha, texto: '', origem: 'erro', erro: error };
         }
     }));
 
-    const validas = resultados.filter(item => item.texto);
-    if (!validas.length) throw new Error('Nenhuma planilha disponível.');
+    const validas = resultados.filter(item => item.texto && item.origem === 'online');
+    if (!resultados.some(item => item.texto)) throw new Error('Nenhuma planilha disponível.');
+    // Só substitui o cache com respostas online que passaram pela validação.
     validas.forEach(item => { cache[item.id] = item.texto; });
     salvarCache(cache);
     return resultados;
