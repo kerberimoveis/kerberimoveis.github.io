@@ -51,13 +51,18 @@ let intervaloAtualizacao = null;
 let intervaloTrocaPainel = null;
 let comandoLocal = false;
 let textoIndicadorCongelamento = 'Modo teste';
+let painelGlobalAtual = 'corretores';
+let timestampPainelGlobal = 0;
+let navegacaoLocalDesincronizada = false;
+let liderTrocaAutomatica = false;
+let realtimeInscrito = false;
 const DEVICE_ID = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
 const supabaseClient = window.supabase?.createClient(
     SUPABASE_CONFIG.url,
     SUPABASE_CONFIG.anonKey
 );
-const channel = supabaseClient?.channel('ranking-updates');
+const channel = supabaseClient?.channel('ranking-updates', { config: { presence: { key: DEVICE_ID } } });
 
 function ajustarEscala() {
     const container = $('main-container');
@@ -448,28 +453,135 @@ function mostrarPainelAtual() {
     if (painelAtual === 'top3Corretores') ajustarNomesTop3Documentacoes();
 }
 
-function alternarPainel() {
+function alternarPainelLocal() {
     painelAtual = proximoPainel(painelAtual);
+    navegacaoLocalDesincronizada = true;
     mostrarPainelAtual();
 }
+
+async function registrarPainelGlobal(painel, timestamp = Date.now(), transmitir = true) {
+    if (!Object.hasOwn({ corretores: 1, rankingCorretores: 1, top3Corretores: 1, construtoras: 1, horarios: 1 }, painel)) return;
+    painelGlobalAtual = painel;
+    timestampPainelGlobal = Math.max(timestampPainelGlobal, timestamp);
+    painelAtual = painel;
+    navegacaoLocalDesincronizada = false;
+    mostrarPainelAtual();
+
+    const estado = {
+        deviceId: DEVICE_ID,
+        panel: painelGlobalAtual,
+        updatedAt: timestampPainelGlobal
+    };
+
+    if (channel && realtimeInscrito) {
+        await channel.track(estado);
+    }
+    if (transmitir && channel) {
+        await channel.send({
+            type: 'broadcast',
+            event: 'panel-state',
+            payload: { ...estado, fromId: DEVICE_ID }
+        });
+    }
+}
+
+function aplicarEstadoGlobalRecebido(payload) {
+    const painel = payload?.panel;
+    const timestamp = Number(payload?.updatedAt) || Date.now();
+    if (!['corretores', 'rankingCorretores', 'top3Corretores', 'construtoras', 'horarios'].includes(painel)) return;
+    if (timestamp < timestampPainelGlobal) return;
+    registrarPainelGlobal(painel, timestamp, false);
+}
+
+function obterPresencasAtivas() {
+    const estado = channel?.presenceState?.() || {};
+    return Object.values(estado).flat().filter(item => item && item.deviceId);
+}
+
+function sincronizarPresenca() {
+    const presencas = obterPresencasAtivas();
+    const estadosValidos = presencas
+        .filter(item => ['corretores', 'rankingCorretores', 'top3Corretores', 'construtoras', 'horarios'].includes(item.panel))
+        .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)
+            || String(a.deviceId).localeCompare(String(b.deviceId)));
+
+    const estadoMaisRecente = estadosValidos[0];
+    if (estadoMaisRecente && Number(estadoMaisRecente.updatedAt) > timestampPainelGlobal) {
+        painelGlobalAtual = estadoMaisRecente.panel;
+        timestampPainelGlobal = Number(estadoMaisRecente.updatedAt);
+        if (!navegacaoLocalDesincronizada) {
+            painelAtual = painelGlobalAtual;
+            mostrarPainelAtual();
+        }
+    }
+
+    const novoLider = presencas
+        .map(item => String(item.deviceId || ''))
+        .filter(Boolean)
+        .sort()[0] === DEVICE_ID;
+
+    if (novoLider !== liderTrocaAutomatica) {
+        liderTrocaAutomatica = novoLider;
+        iniciarTrocaAutomaticaPainel();
+    }
+
+    if (realtimeInscrito && channel) {
+        channel.track({
+            deviceId: DEVICE_ID,
+            panel: painelGlobalAtual,
+            updatedAt: timestampPainelGlobal
+        });
+    }
+}
+
+function avancarPainelGlobal() {
+    const proximo = proximoPainel(painelAtual);
+    registrarPainelGlobal(proximo, Date.now(), true);
+}
+
 function iniciarAtualizacaoAutomatica() {
     clearInterval(intervaloAtualizacao);
     intervaloAtualizacao = setInterval(carregarTop3, INTERVALO_ATUALIZACAO_MS);
 }
 function iniciarTrocaAutomaticaPainel() {
     clearInterval(intervaloTrocaPainel);
-    intervaloTrocaPainel = setInterval(() => { if (!paginaCongelada) alternarPainel(); }, INTERVALO_TROCA_PAINEL_MS);
+    if (channel && realtimeInscrito && !liderTrocaAutomatica) return;
+    intervaloTrocaPainel = setInterval(() => {
+        if (!paginaCongelada && (!channel || !realtimeInscrito || liderTrocaAutomatica)) {
+            const proximo = proximoPainel(painelGlobalAtual);
+            registrarPainelGlobal(proximo, Date.now(), Boolean(channel));
+        }
+    }, INTERVALO_TROCA_PAINEL_MS);
 }
 
 function configurarRealtime() {
     if (!channel) return;
-    channel.on('broadcast', { event: 'refresh-values' }, payload => {
-        if (payload.payload?.fromId !== DEVICE_ID) carregarTop3();
-    }).on('broadcast', { event: 'toggle-freeze-others' }, payload => {
-        if (payload.payload?.fromId !== DEVICE_ID) alternarCongelamento(false);
-    }).on('broadcast', { event: 'switch-panel-others' }, payload => {
-        if (payload.payload?.fromId !== DEVICE_ID && !paginaCongelada) alternarPainel();
-    }).subscribe();
+    channel
+        .on('presence', { event: 'sync' }, sincronizarPresenca)
+        .on('broadcast', { event: 'refresh-values' }, payload => {
+            if (payload.payload?.fromId !== DEVICE_ID) carregarTop3();
+        })
+        .on('broadcast', { event: 'toggle-freeze-others' }, payload => {
+            if (payload.payload?.fromId !== DEVICE_ID) alternarCongelamento(false);
+        })
+        .on('broadcast', { event: 'panel-state' }, payload => {
+            if (payload.payload?.fromId !== DEVICE_ID) aplicarEstadoGlobalRecebido(payload.payload);
+        })
+        .subscribe(async status => {
+            if (status !== 'SUBSCRIBED') {
+                realtimeInscrito = false;
+                liderTrocaAutomatica = false;
+                iniciarTrocaAutomaticaPainel();
+                return;
+            }
+            realtimeInscrito = true;
+            await channel.track({
+                deviceId: DEVICE_ID,
+                panel: painelGlobalAtual,
+                updatedAt: timestampPainelGlobal
+            });
+            sincronizarPresenca();
+        });
 }
 
 function iniciarRadio() {
@@ -492,7 +604,7 @@ window.addEventListener('keydown', async event => {
     const tecla = event.key.toLowerCase();
     if (event.shiftKey && tecla === 'r') { event.preventDefault(); carregarTop3(); return; }
     if (event.shiftKey && tecla === 'p') { event.preventDefault(); alternarCongelamento(true); return; }
-    if (event.shiftKey && tecla === 'a') { event.preventDefault(); alternarPainel(); return; }
+    if (event.shiftKey && tecla === 'a') { event.preventDefault(); alternarPainelLocal(); return; }
     if ((event.ctrlKey || event.metaKey) && tecla === 'r') {
         event.preventDefault();
         await channel?.send({ type: 'broadcast', event: 'refresh-values', payload: { fromId: DEVICE_ID } });
@@ -504,8 +616,7 @@ window.addEventListener('keydown', async event => {
     }
     if ((event.ctrlKey || event.metaKey) && tecla === 'a') {
         event.preventDefault();
-        alternarPainel();
-        await channel?.send({ type: 'broadcast', event: 'switch-panel-others', payload: { fromId: DEVICE_ID } });
+        avancarPainelGlobal();
     }
 }, true);
 
