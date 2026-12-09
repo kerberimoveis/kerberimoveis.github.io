@@ -56,6 +56,7 @@ let timestampPainelGlobal = 0;
 let navegacaoLocalDesincronizada = false;
 let liderTrocaAutomatica = false;
 let realtimeInscrito = false;
+let assinaturaPresenca = '';
 const DEVICE_ID = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
 const supabaseClient = window.supabase?.createClient(
@@ -474,7 +475,7 @@ async function registrarPainelGlobal(painel, timestamp = Date.now(), transmitir 
     };
 
     if (channel && realtimeInscrito) {
-        await channel.track(estado);
+        await atualizarPresencaPainel();
     }
     if (transmitir && channel) {
         await channel.send({
@@ -496,6 +497,19 @@ function aplicarEstadoGlobalRecebido(payload) {
 function obterPresencasAtivas() {
     const estado = channel?.presenceState?.() || {};
     return Object.values(estado).flat().filter(item => item && item.deviceId);
+}
+
+async function atualizarPresencaPainel() {
+    if (!channel || !realtimeInscrito) return;
+    const estado = {
+        deviceId: DEVICE_ID,
+        panel: painelGlobalAtual,
+        updatedAt: timestampPainelGlobal
+    };
+    const assinatura = JSON.stringify(estado);
+    if (assinatura === assinaturaPresenca) return;
+    assinaturaPresenca = assinatura;
+    await channel.track(estado);
 }
 
 function sincronizarPresenca() {
@@ -525,13 +539,7 @@ function sincronizarPresenca() {
         iniciarTrocaAutomaticaPainel();
     }
 
-    if (realtimeInscrito && channel) {
-        channel.track({
-            deviceId: DEVICE_ID,
-            panel: painelGlobalAtual,
-            updatedAt: timestampPainelGlobal
-        });
-    }
+    atualizarPresencaPainel();
 }
 
 function avancarPainelGlobal() {
@@ -575,11 +583,8 @@ function configurarRealtime() {
                 return;
             }
             realtimeInscrito = true;
-            await channel.track({
-                deviceId: DEVICE_ID,
-                panel: painelGlobalAtual,
-                updatedAt: timestampPainelGlobal
-            });
+            assinaturaPresenca = '';
+            await atualizarPresencaPainel();
             sincronizarPresenca();
         });
 }
