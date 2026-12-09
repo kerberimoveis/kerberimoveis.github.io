@@ -732,11 +732,7 @@ configurarRealtime();
 iniciarSincronizacaoPainelGlobal();
 
 async function iniciarAplicacao() {
-    // Uma consulta lenta não deve impedir a abertura do painel.
-    await Promise.race([
-        sincronizarPainelGlobalBanco(),
-        new Promise(resolve => setTimeout(resolve, 2500))
-    ]);
+    await sincronizarPainelGlobalBanco();
     mostrarPainelAtual();
     if (!paginaCongelada) {
         iniciarAtualizacaoAutomatica();
