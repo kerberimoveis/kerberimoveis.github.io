@@ -47,7 +47,7 @@ export function agregarSomandoQuantidade(itens) {
                 quantidade: Number.parseInt(item.quantidade, 10) || 0,
                 vgv: Number.parseFloat(item.vgv) || 0,
                 foto: (item.foto || '').trim(),
-                logo: TIME_LOGOS[time] || PLACEHOLDER_LOGO
+                logo: (item.foto || '').trim() || PLACEHOLDER_LOGO
             });
         }
     });
