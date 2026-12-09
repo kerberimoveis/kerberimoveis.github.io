@@ -33,17 +33,14 @@ export function agregarSomandoQuantidade(itens) {
     itens.forEach(item => {
         const nome = (item.nome || '').trim();
         if (!nome) return;
-        const time = String(item.time || '').trim().toUpperCase();
-        const nomeNormalizado = nome.normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLocaleLowerCase('pt-BR');
-        const chave = `${nomeNormalizado}|${time}`;
+        const chave = nome.toLowerCase();
         const existente = mapa.get(chave);
         if (existente) {
             existente.quantidade += Number.parseInt(item.quantidade, 10) || 0;
             existente.vgv += Number.parseFloat(item.vgv) || 0;
             if (!existente.foto && item.foto) existente.foto = item.foto.trim();
         } else {
+            const time = String(item.time || '').trim().toUpperCase();
             mapa.set(chave, {
                 nome,
                 time,
