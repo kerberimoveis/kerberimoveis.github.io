@@ -461,7 +461,7 @@ function alternarPainelLocal() {
 }
 
 async function registrarPainelGlobal(painel, timestamp = Date.now(), transmitir = true) {
-    if (!Object.hasOwn({ corretores: 1, rankingCorretores: 1, top3Corretores: 1, construtoras: 1, horarios: 1 }, painel)) return;
+    if (!['corretores', 'rankingCorretores', 'top3Corretores', 'construtoras', 'horarios'].includes(painel)) return;
     painelGlobalAtual = painel;
     timestampPainelGlobal = Math.max(timestampPainelGlobal, timestamp);
     painelAtual = painel;
@@ -555,7 +555,8 @@ function iniciarTrocaAutomaticaPainel() {
     clearInterval(intervaloTrocaPainel);
     if (channel && realtimeInscrito && !liderTrocaAutomatica) return;
     intervaloTrocaPainel = setInterval(() => {
-        if (!paginaCongelada && (!channel || !realtimeInscrito || liderTrocaAutomatica)) {
+        if (paginaCongelada || (channel && !realtimeInscrito)) return;
+        if (!channel || liderTrocaAutomatica) {
             const proximo = proximoPainel(painelGlobalAtual);
             registrarPainelGlobal(proximo, Date.now(), Boolean(channel));
         }
