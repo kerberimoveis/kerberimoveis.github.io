@@ -468,12 +468,6 @@ async function registrarPainelGlobal(painel, timestamp = Date.now(), transmitir 
     navegacaoLocalDesincronizada = false;
     mostrarPainelAtual();
 
-    const estado = {
-        deviceId: DEVICE_ID,
-        panel: painelGlobalAtual,
-        updatedAt: timestampPainelGlobal
-    };
-
     if (channel && realtimeInscrito) {
         await atualizarPresencaPainel();
     }
