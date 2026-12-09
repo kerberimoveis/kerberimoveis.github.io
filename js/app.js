@@ -50,6 +50,7 @@ let painelAtual = 'corretores';
 let intervaloAtualizacao = null;
 let intervaloTrocaPainel = null;
 let intervaloSincronizacaoPainelGlobal = null;
+let filaGravacaoPainelGlobal = Promise.resolve();
 let comandoLocal = false;
 let textoIndicadorCongelamento = 'Modo teste';
 let painelGlobalAtual = 'corretores';
@@ -437,18 +438,32 @@ function atualizarIndicadorCongelamento() {
     indicador.classList.toggle('active', paginaCongelada && comandoLocal);
     indicador.textContent = paginaCongelada && comandoLocal ? textoIndicadorCongelamento : '';
 }
-function alternarCongelamento(local) {
-    paginaCongelada = !paginaCongelada;
+function definirCongelamento(congelado, local) {
+    const novoEstado = Boolean(congelado);
+    if (paginaCongelada === novoEstado) {
+        if (local) comandoLocal = true;
+        atualizarIndicadorCongelamento();
+        return;
+    }
+
+    paginaCongelada = novoEstado;
     comandoLocal = local;
     textoIndicadorCongelamento = 'Congelado';
     atualizarIndicadorCongelamento();
+
     if (paginaCongelada) {
         clearInterval(intervaloAtualizacao);
         clearInterval(intervaloTrocaPainel);
+        intervaloAtualizacao = null;
+        intervaloTrocaPainel = null;
     } else {
         iniciarAtualizacaoAutomatica();
         iniciarTrocaAutomaticaPainel();
     }
+}
+
+function alternarCongelamento(local) {
+    definirCongelamento(!paginaCongelada, local);
 }
 function mostrarPainelAtual() {
     mostrarPainel(painelAtual);
@@ -463,15 +478,31 @@ function alternarPainelLocal() {
 
 async function salvarPainelGlobalBanco(painel, timestamp) {
     if (!supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('painel_global')
-        .upsert({
-            id: 1,
-            painel,
-            atualizado_em: new Date(timestamp).toISOString(),
-            dispositivo_id: DEVICE_ID
-        }, { onConflict: 'id' });
-    if (error) throw error;
+
+    const atualizadoEm = new Date(timestamp).toISOString();
+    const gravacao = async () => {
+        // A condição no UPDATE impede uma gravação antiga de sobrescrever
+        // um estado mais recente salvo por outro dispositivo.
+        const { data, error } = await supabaseClient
+            .from('painel_global')
+            .update({
+                painel,
+                atualizado_em: atualizadoEm,
+                dispositivo_id: DEVICE_ID
+            })
+            .eq('id', 1)
+            .lt('atualizado_em', atualizadoEm)
+            .select('painel, atualizado_em, dispositivo_id');
+
+        if (error) throw error;
+        if (!data?.length) await sincronizarPainelGlobalBanco();
+    };
+
+    // Mantém a ordem das gravações feitas nesta mesma tela.
+    filaGravacaoPainelGlobal = filaGravacaoPainelGlobal
+        .catch(() => {})
+        .then(gravacao);
+    return filaGravacaoPainelGlobal;
 }
 
 async function sincronizarPainelGlobalBanco() {
@@ -538,7 +569,7 @@ function aplicarEstadoGlobalRecebido(payload) {
     const painel = payload?.panel;
     const timestamp = Number(payload?.updatedAt) || Date.now();
     if (!['corretores', 'rankingCorretores', 'top3Corretores', 'construtoras', 'horarios'].includes(painel)) return;
-    if (timestamp < timestampPainelGlobal) return;
+    if (timestamp <= timestampPainelGlobal) return;
     registrarPainelGlobal(painel, timestamp, false);
 }
 
@@ -601,12 +632,24 @@ function iniciarAtualizacaoAutomatica() {
 }
 function iniciarTrocaAutomaticaPainel() {
     clearInterval(intervaloTrocaPainel);
+
+    // Com Realtime ativo, somente o líder avança e publica o painel.
+    // Sem Realtime, cada tela mantém a rotação local até a conexão retornar.
     if (channel && realtimeInscrito && !liderTrocaAutomatica) return;
+
     intervaloTrocaPainel = setInterval(() => {
-        if (paginaCongelada || (channel && !realtimeInscrito)) return;
-        if (!channel || liderTrocaAutomatica) {
-            const proximo = proximoPainel(painelGlobalAtual);
-            registrarPainelGlobal(proximo, Date.now(), Boolean(channel));
+        if (paginaCongelada) return;
+        if (channel && realtimeInscrito && !liderTrocaAutomatica) return;
+
+        const proximo = proximoPainel(painelAtual);
+        if (channel && realtimeInscrito) {
+            registrarPainelGlobal(proximo, Math.max(Date.now(), timestampPainelGlobal + 1), true);
+        } else {
+            // Não grava no banco durante a indisponibilidade do Realtime:
+            // evita que várias telas concorram pelo estado global.
+            painelAtual = proximo;
+            mostrarPainelAtual();
+            if (!navegacaoLocalDesincronizada) painelGlobalAtual = proximo;
         }
     }, INTERVALO_TROCA_PAINEL_MS);
 }
@@ -618,8 +661,10 @@ function configurarRealtime() {
         .on('broadcast', { event: 'refresh-values' }, payload => {
             if (payload.payload?.fromId !== DEVICE_ID) carregarTop3();
         })
-        .on('broadcast', { event: 'toggle-freeze-others' }, payload => {
-            if (payload.payload?.fromId !== DEVICE_ID) alternarCongelamento(false);
+        .on('broadcast', { event: 'freeze-state' }, payload => {
+            if (payload.payload?.fromId !== DEVICE_ID) {
+                definirCongelamento(payload.payload?.frozen, false);
+            }
         })
         .on('broadcast', { event: 'panel-state' }, payload => {
             if (payload.payload?.fromId !== DEVICE_ID) aplicarEstadoGlobalRecebido(payload.payload);
@@ -666,8 +711,9 @@ window.addEventListener('keydown', async event => {
     }
     if ((event.ctrlKey || event.metaKey) && tecla === 'p') {
         event.preventDefault();
-        alternarCongelamento(true);
-        await channel?.send({ type: 'broadcast', event: 'toggle-freeze-others', payload: { fromId: DEVICE_ID } });
+        const congelado = !paginaCongelada;
+        definirCongelamento(congelado, true);
+        await channel?.send({ type: 'broadcast', event: 'freeze-state', payload: { fromId: DEVICE_ID, frozen: congelado } });
     }
     if ((event.ctrlKey || event.metaKey) && tecla === 'a') {
         event.preventDefault();
@@ -683,7 +729,11 @@ configurarRealtime();
 iniciarSincronizacaoPainelGlobal();
 
 async function iniciarAplicacao() {
-    await sincronizarPainelGlobalBanco();
+    // Uma consulta lenta não deve impedir a abertura do painel.
+    await Promise.race([
+        sincronizarPainelGlobalBanco(),
+        new Promise(resolve => setTimeout(resolve, 2500))
+    ]);
     mostrarPainelAtual();
     if (!paginaCongelada) {
         iniciarAtualizacaoAutomatica();
