@@ -468,15 +468,24 @@ async function registrarPainelGlobal(painel, timestamp = Date.now(), transmitir 
     navegacaoLocalDesincronizada = false;
     mostrarPainelAtual();
 
+    const estado = {
+        deviceId: DEVICE_ID,
+        panel: painelGlobalAtual,
+        updatedAt: timestampPainelGlobal
+    };
+
     if (channel && realtimeInscrito) {
         await atualizarPresencaPainel();
     }
     if (transmitir && channel) {
-        await channel.send({
+        const resultado = await channel.send({
             type: 'broadcast',
             event: 'panel-state',
             payload: { ...estado, fromId: DEVICE_ID }
         });
+        if (resultado !== 'ok') {
+            console.warn('Não foi possível transmitir o painel global:', resultado);
+        }
     }
 }
 
@@ -538,7 +547,7 @@ function sincronizarPresenca() {
 
 function avancarPainelGlobal() {
     const proximo = proximoPainel(painelAtual);
-    registrarPainelGlobal(proximo, Date.now(), true);
+    registrarPainelGlobal(proximo, Math.max(Date.now(), timestampPainelGlobal + 1), true);
 }
 
 function iniciarAtualizacaoAutomatica() {
