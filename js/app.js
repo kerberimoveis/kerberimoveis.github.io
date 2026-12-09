@@ -49,6 +49,7 @@ let paginaCongelada = false;
 let painelAtual = 'corretores';
 let intervaloAtualizacao = null;
 let intervaloTrocaPainel = null;
+let intervaloSincronizacaoPainelGlobal = null;
 let comandoLocal = false;
 let textoIndicadorCongelamento = 'Modo teste';
 let painelGlobalAtual = 'corretores';
@@ -460,6 +461,43 @@ function alternarPainelLocal() {
     mostrarPainelAtual();
 }
 
+async function salvarPainelGlobalBanco(painel, timestamp) {
+    if (!supabaseClient) return;
+    const { error } = await supabaseClient
+        .from('painel_global')
+        .upsert({
+            id: 1,
+            painel,
+            atualizado_em: new Date(timestamp).toISOString(),
+            dispositivo_id: DEVICE_ID
+        }, { onConflict: 'id' });
+    if (error) throw error;
+}
+
+async function sincronizarPainelGlobalBanco() {
+    if (!supabaseClient) return;
+    const { data, error } = await supabaseClient
+        .from('painel_global')
+        .select('painel, atualizado_em, dispositivo_id')
+        .eq('id', 1)
+        .maybeSingle();
+    if (error) {
+        console.warn('Não foi possível consultar o painel global salvo:', error);
+        return;
+    }
+    if (!data || !['corretores', 'rankingCorretores', 'top3Corretores', 'construtoras', 'horarios'].includes(data.painel)) return;
+    const timestamp = Date.parse(data.atualizado_em) || 0;
+    if (timestamp > timestampPainelGlobal) {
+        aplicarEstadoGlobalRecebido({ panel: data.painel, updatedAt: timestamp, fromId: data.dispositivo_id });
+    }
+}
+
+function iniciarSincronizacaoPainelGlobal() {
+    clearInterval(intervaloSincronizacaoPainelGlobal);
+    if (!supabaseClient) return;
+    intervaloSincronizacaoPainelGlobal = setInterval(sincronizarPainelGlobalBanco, 5000);
+}
+
 async function registrarPainelGlobal(painel, timestamp = Date.now(), transmitir = true) {
     if (!['corretores', 'rankingCorretores', 'top3Corretores', 'construtoras', 'horarios'].includes(painel)) return;
     painelGlobalAtual = painel;
@@ -474,6 +512,13 @@ async function registrarPainelGlobal(painel, timestamp = Date.now(), transmitir 
         updatedAt: timestampPainelGlobal
     };
 
+    if (transmitir && supabaseClient) {
+        try {
+            await salvarPainelGlobalBanco(painelGlobalAtual, timestampPainelGlobal);
+        } catch (error) {
+            console.warn('Não foi possível salvar o painel global no banco:', error);
+        }
+    }
     if (channel && realtimeInscrito) {
         await atualizarPresencaPainel();
     }
@@ -588,6 +633,7 @@ function configurarRealtime() {
             }
             realtimeInscrito = true;
             assinaturaPresenca = '';
+            await sincronizarPainelGlobalBanco();
             await atualizarPresencaPainel();
             sincronizarPresenca();
         });
@@ -633,10 +679,17 @@ window.addEventListener('keydown', async event => {
 paginaCongelada = false;
 ajustarEscala();
 iniciarRadio();
-mostrarPainelAtual();
 configurarRealtime();
-if (!paginaCongelada) {
-    iniciarAtualizacaoAutomatica();
-    iniciarTrocaAutomaticaPainel();
+iniciarSincronizacaoPainelGlobal();
+
+async function iniciarAplicacao() {
+    await sincronizarPainelGlobalBanco();
+    mostrarPainelAtual();
+    if (!paginaCongelada) {
+        iniciarAtualizacaoAutomatica();
+        iniciarTrocaAutomaticaPainel();
+    }
+    carregarTop3();
 }
-carregarTop3();
+
+iniciarAplicacao();
