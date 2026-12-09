@@ -649,7 +649,6 @@ function iniciarTrocaAutomaticaPainel() {
             // evita que várias telas concorram pelo estado global.
             painelAtual = proximo;
             mostrarPainelAtual();
-            if (!navegacaoLocalDesincronizada) painelGlobalAtual = proximo;
         }
     }, INTERVALO_TROCA_PAINEL_MS);
 }
@@ -678,6 +677,10 @@ function configurarRealtime() {
             }
             realtimeInscrito = true;
             assinaturaPresenca = '';
+            // Ao reconectar, descarta qualquer rotação temporária local e
+            // força a recuperação do estado persistido no banco.
+            navegacaoLocalDesincronizada = false;
+            timestampPainelGlobal = 0;
             await sincronizarPainelGlobalBanco();
             await atualizarPresencaPainel();
             sincronizarPresenca();
