@@ -518,9 +518,15 @@ async function sincronizarPainelGlobalBanco() {
     }
     if (!data || !['corretores', 'rankingCorretores', 'top3Corretores', 'construtoras', 'horarios'].includes(data.painel)) return;
     const timestamp = Date.parse(data.atualizado_em) || 0;
+    const solicitacaoAtualizacao = String(data.dispositivo_id || '').startsWith('refresh:')
+        && timestamp > timestampPainelGlobal;
+
     if (timestamp > timestampPainelGlobal) {
         aplicarEstadoGlobalRecebido({ panel: data.painel, updatedAt: timestamp, fromId: data.dispositivo_id });
     }
+
+    // Fallback ao Broadcast: os dispositivos detectam o pedido pela consulta periódica.
+    if (solicitacaoAtualizacao) carregarTop3();
 }
 
 function iniciarSincronizacaoPainelGlobal() {
@@ -710,7 +716,27 @@ window.addEventListener('keydown', async event => {
     if (event.shiftKey && tecla === 'a') { event.preventDefault(); alternarPainelLocal(); return; }
     if ((event.ctrlKey || event.metaKey) && tecla === 'r') {
         event.preventDefault();
-        await channel?.send({ type: 'broadcast', event: 'refresh-values', payload: { fromId: DEVICE_ID } });
+
+        // Atualiza este dispositivo e registra o pedido global no banco.
+        const timestamp = Math.max(Date.now(), timestampPainelGlobal + 1);
+        if (supabaseClient) {
+            const { error } = await supabaseClient
+                .from('painel_global')
+                .update({
+                    painel: painelGlobalAtual,
+                    atualizado_em: new Date(timestamp).toISOString(),
+                    dispositivo_id: `refresh:${DEVICE_ID}`
+                })
+                .eq('id', 1);
+
+            if (error) console.warn('Não foi possível registrar a atualização global:', error);
+            else timestampPainelGlobal = timestamp;
+        }
+
+        carregarTop3();
+        if (channel && realtimeInscrito) {
+            await channel.send({ type: 'broadcast', event: 'refresh-values', payload: { fromId: DEVICE_ID } });
+        }
     }
     if ((event.ctrlKey || event.metaKey) && tecla === 'p') {
         event.preventDefault();
