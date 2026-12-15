@@ -323,7 +323,7 @@ function renderizarDados(dados, documentacoes, vendasPorTime) {
         containerId: 'corretores-ranking-container',
         campoOrdenacao: 'valor',
         formatarExibicao: item => item.valor > 0 ? formatarMoedaBRL(item.valor) : '',
-        itensPorColuna: 8
+        itensPorColuna: 9
     });
 }
 
