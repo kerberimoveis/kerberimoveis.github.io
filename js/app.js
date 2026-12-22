@@ -4,7 +4,7 @@ import {
     SUPABASE_CONFIG
 } from './config.js';
 import { carregarDocumentacoes, carregarDocumentacoesCache, carregarPlanilhas, carregarPlanilhasCache, normalizarDados } from './data.js';
-import { agregarSomandoQuantidade, agregarSomandoValor, exibirRanking, formatarMoedaBRL } from './ranking.js';
+import { agregarSomandoQuantidade, agregarSomandoValor, ehSemNome, exibirRanking, formatarMoedaBRL } from './ranking.js';
 import { mostrarPainel, proximoPainel } from './panels.js';
 
 const $ = id => document.getElementById(id);
@@ -250,7 +250,7 @@ function ajustarNomesTop3Documentacoes() {
 
 function exibirTop3Documentacoes(documentacoes) {
     const top3 = documentacoes
-        .filter(item => item.quantidade > 0)
+        .filter(item => item.quantidade > 0 && !ehSemNome(item.nome))
         .sort((a, b) => b.quantidade - a.quantidade
             || b.aprovacoesTotal - a.aprovacoesTotal
             || b.aprovacoesComCondicao - a.aprovacoesComCondicao

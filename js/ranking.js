@@ -1,12 +1,16 @@
 import { PLACEHOLDER_LOGO, TIME_LOGOS } from './config.js';
 
+export function ehSemNome(nome) {
+    return String(nome || '').trim().replace(/\s+/g, ' ').toUpperCase() === 'SEM NOME';
+}
+
 export function agregarSomandoValor(itens) {
     const mapa = new Map();
     const nomesComFiltro = ['ALEXANDRE', 'MICHELL', 'WELLIGTON'];
 
     itens.forEach(item => {
         const nome = (item.nome || '').trim();
-        if (!nome) return;
+        if (!nome || ehSemNome(nome)) return;
         const time = (item.time || '').toUpperCase();
         const valor = Number.parseFloat(item.valorNum) || 0;
         if (nomesComFiltro.includes(nome.toUpperCase()) && valor <= 0) return;
@@ -32,7 +36,7 @@ export function agregarSomandoQuantidade(itens) {
     const mapa = new Map();
     itens.forEach(item => {
         const nome = (item.nome || '').trim();
-        if (!nome) return;
+        if (!nome || ehSemNome(nome)) return;
         const chave = nome.toLowerCase();
         const existente = mapa.get(chave);
         if (existente) {
